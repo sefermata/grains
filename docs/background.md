@@ -75,9 +75,38 @@ of these sites.
 > **Second coincidence:** gluten is an unusually good substrate for TG2.
 
 This is why `data/reference/peptides.csv` has a `form` column holding `native` or
-`deamidated`, and why 13 of the 17 panel rows are the deamidated form. The native rows (`N01`
-–`N03`) exist as paired controls: same gene locus, differing only by `Q`→`E`, so the pair
-isolates the effect of deamidation by itself.
+`deamidated`. Thirteen of the 17 panel rows are the deamidated form; the remaining four
+(`N01`–`N03`, plus the native 33-mer `C02`) are there as **paired controls**.
+
+A pair is the same stretch of the same gene, written twice. `E01` and `N01` are both residues
+77–93 of `P04724` — same locus, same length, same flanking residues — and differ at exactly one
+position: the glutamine TG2 would convert.
+
+```
+E01  (deamidated)  QLQPFPQPELPYPQPQL
+N01  (native)      QLQPFPQPQLPYPQPQL
+                            ^
+```
+
+Three more pairs are built the same way: `E02`/`N02`, `E04`/`N03`, and the 33-mer `C01`/`C02`.
+Mind the pairing — `N03` is the native partner of **`E04`**, not `E03`. The `N` numbering does
+not track the `E` numbering, and assuming it does produces a mispaired comparison that still
+returns a number.
+
+Holding everything but that one letter fixed is what makes a pair useful, and the thing it
+tests is the **method**, not the biology. That deamidation is what makes these peptides
+immunogenic is established experimentally — it is this link in the chain, not an open question.
+What is *not* established is whether this pipeline can detect it. Modeling a peptide and
+scoring its interface yields a number whether or not that number means anything, so the pairs
+are where it gets checked against an answer already known: the groove prefers negative charge
+at those positions (see Link 6), so `E01` must score better than `N01`. If it does, the scoring
+is responding to real chemistry. If the two come out level — or the native scores higher — the
+scoring is not measuring binding, and nothing downstream of it can be trusted.
+
+That makes the pairs a **positive control**, playing the role for scoring that `1S9V` plays for
+structure in Checkpoint 2 (see §5): a case whose answer is known, used to check the instrument
+before pointing it at cases whose answers are not. They do a second job in the statistics, as
+well — see §3.4.
 
 ### Link 4 — The immune system displays fragments for inspection
 
@@ -99,7 +128,10 @@ fight infections.
 
 ### Link 5 — Not everyone's groove is the same shape
 
-Here is where genetics enters.
+Here is where genetics enters — and it is worth marking where it does *not*. Everything up to
+this point is universal. Everyone's digestion leaves gluten peptides intact, and everyone's TG2
+deamidates them; people who eat wheat without consequence are doing both of those things too.
+The variation is entirely in what happens next, at the groove.
 
 Everyone has MHC molecules, but there are many **genetic variants**, and they differ in the
 shape and chemistry of the groove. Different grooves grip different peptides.
@@ -236,6 +268,25 @@ confidence metrics. One row per peptide in `data/processed/scores.csv`.
 
 Line the toxic-grain numbers up against the safe-grain numbers. Is the difference real or is it
 noise? That is Checkpoint 4.
+
+**Charge is confounded with toxicity, and the native pairs are the control for it.** The toxic
+peptides in the panel are mostly deamidated: each carries a negatively charged `E` at an anchor
+position. Control peptides drawn from safe grains do not. So "toxic peptides score higher" has
+a second reading sitting right beside it — not *wheat peptides fit this groove and millet
+peptides do not*, but *peptides with a negative charge in the middle fit this groove and
+neutral ones do not*. That would be true of any peptide from any organism and would say
+nothing whatever about cereals.
+
+This is the second job of the `E`/`N` pairs from §1, Link 3. Because a pair differs by one
+residue and nothing else, the `N01`→`E01` gap *is* the pure charge effect, measured on this
+pipeline in its own units. The toxic-versus-safe gap then has to be read against it: if it is
+not clearly larger, the comparison is reporting chemistry rather than grain biology. Quantify
+the pair gap before interpreting the main result, not after.
+
+Two further confounds are already on record and need handling in the same checkpoint: `E03`
+and `E06` share 7 of 9 core residues, so they are not independent observations (see §4), and
+panel peptides run 12–18 residues, so raw interface scores scale with length before they scale
+with anything interesting.
 
 ---
 
