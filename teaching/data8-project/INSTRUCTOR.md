@@ -319,79 +319,108 @@ deserved its own question with its own reading. Old Q4.4 (written) is now Q4.5.
 
 ## Part 5 — Prediction
 
+**Built 2026-10-28, five sub-sections, 13 questions + an optional sklearn close.** Both tracks
+execute clean; 39 checks pass across the whole notebook.
+
 > Reality check baked into this part: on a random test split from the **same grains**, a
 > composition classifier is already near-perfect, so test accuracy barely separates good
 > features from bad. The **mystery set** — deliberately made of atypical proteins (short
 > HMW/D glutenins, oat avenins) — is where feature choice and feature scaling actually show.
 > Students should come away trusting the mystery-set number over the test-set number.
 
-**Planned addition (2026-09-16, not yet built):** after the hand-built k-NN is working
-(5b/5c), a short exercise re-does the same classification with the *other* track's tools —
-`datascience`-track students try `pandas` + `sklearn.neighbors.KNeighborsClassifier`, and
-vice versa — comparing against their from-scratch accuracy. Ties together the existing
-objective 7 (recognizing `datascience`/`pandas` as the same operations, and scikit-learn as
-the "in practice" version of the hand-built classifier) into one concrete step instead of
-leaving it as an abstract learning goal.
+**Design notes for the built version.**
+
+*The split is seeded and given.* `np.random.seed(5)` plus
+`np.random.permutation` is handed to students in Q5.1, deliberately **not** `tbl.sample()` or
+`df.sample()`: those consume the RNG differently, so the two tracks would get different splits
+and the whole part would need two answer keys. With a shared permutation both tracks produce
+identical numbers. Re-seeding also makes Part 5 independent of Part 3's 5,000 shuffles, which
+would otherwise leave the RNG in a state that depends on how many times a student re-ran a cell.
+Result: **train 175 / test 76**, train 85 gluten / 90 not, test 33 / 43.
+
+*`feature_matrix` and `labels_of` are given.* They are the only track-specific plumbing; with
+them in place, `distance`, `classify`, `accuracy` and `standardize` are pure numpy and
+**identical in both tracks**, which is why the two notebooks' Part 5 answers match line for line.
+
+*k = 5, 70/30 and the seed are all handed over,* per the rule that came out of the Q2.1 bin-width
+review: never ask a student to derive a number that has no derivation.
+
+### The numbers (recomputed from the data — several spec figures were off)
+
+| features | test | mystery |
+|---|--:|--:|
+| `['n_residues']` | 0.855–0.908 | **0.778** |
+| `['p_frac','q_frac']` | 0.987 | **0.833** |
+| `['pq_motif','p_frac']` raw | 0.921 | **0.833** |
+| `['pq_motif','p_frac']` standardized | 0.974 | **0.889** |
+
+The spec predicted 0.67 mystery for length; it is **0.778**. Q5.5's headline is **75/76 =
+0.9868**.
+
+**The length row's test accuracy genuinely is a range, and this is not sloppiness.** With one
+whole-number feature, **27 of the 76** test proteins have a distance tie exactly at the k=5
+boundary. `np.argsort` defaults to quicksort, which is *not* stable, so it breaks those ties
+differently from `sorted()` — 0.9079 versus 0.8553 from two equally correct solutions. The
+other feature sets have ties too (5 and 10 proteins) but they do not change any vote, and the
+**mystery column is identical under both**. So `check_q5_8` is tolerant (±0.06) on test and
+exact on mystery — which is the column the question is about anyway. The notebook tells students
+about the tie, as a live example of an accuracy moving for reasons unrelated to model quality.
 
 ### 5a. Setup
 
-- **Q5.1** Shuffle the table (seed given) and split 70/30 into `train` / `test`.
-- **Q5.2** *(written)* Why must the split happen before you look at test accuracy, and why
-  shuffle first? *Answer: to estimate performance on unseen data; the CSV is grain-blocked, so
-  an unshuffled split would put whole grains entirely on one side.*
+- **Q5.1** Split 70/30 into `train` / `test`, with the seeded shuffle given.
+- **Q5.2** *(written)* Why the split must precede any accuracy figure, and why shuffle first.
+  *Answer: the test set only means something while unseen; and `grains.csv` is grain-blocked,
+  so an unshuffled slice would put whole grains on one side.*
 
 ### 5b. k-NN from scratch
 
-- **Q5.3** `distance(row1, row2, features)` — Euclidean distance over a list of feature
-  columns.
-- **Q5.4** `classify(test_row, train, features, k)` — distance to every training row, take
-  the `k` closest, return the majority `gluten` label.
-- **Q5.5** `accuracy(train, evalset, features, k)`. Report it on `test` for
-  `features = ["p_frac", "q_frac"]`, `k = 5`.
-  *Answer: ≈ 0.98–1.00 depending on split — far above the 53% baseline, and suspiciously high.*
-- **Q5.6** *(written)* Your test accuracy is ~99%. Give one reason not to trust that as the
-  accuracy you'd get on protein from a grain not in this dataset. *Answer: train and test are
-  random draws from the same 10 grains with the same protein families; the model can lean on
-  grain-specific regularities that won't transfer.*
+- **Q5.3** `distance(point1, point2)` — Euclidean over two feature arrays. The check hints
+  specifically at the squared-distance mistake, which is the common one.
+- **Q5.4** `classify(test_point, train_points, train_labels, k)`. Checked on a synthetic
+  5-point line, which catches a hard-coded `5` in place of `k`, a flipped vote, and sorting
+  farthest-first.
+- **Q5.5** `accuracy(...)`, reported on `test` for `['p_frac','q_frac']`, `k=5`. *0.9868.*
+- **Q5.6** *(written)* Why not to trust ~99%. *Answer: train and test are draws from the same
+  10 grains and protein families, so most test proteins have a near-twin in train.*
 
 ### 5c. Features and scaling — judged on the mystery set
 
-- **Q5.7** Load `grains_mystery.csv`; compute the same feature columns on it. Add an
-  `n_residues` column to `train`, `test`, and `mystery`.
-- **Q5.8** For `k = 5`, fill a small table of **test** and **mystery** accuracy for:
-  `["n_residues"]`, `["p_frac", "q_frac"]`, `["pq_motif", "p_frac"]` (raw).
-  *Answer (≈): length 0.87 / 0.67; composition 0.99 / 0.83; motif+comp raw 0.92 / 0.83. Test
-  accuracy hides the differences; the mystery column shows length fails to generalise.*
-- **Q5.9** standardize every feature (subtract the **train** mean, divide by the **train**
-  SD — the same transform applied to test and mystery). Re-evaluate `["pq_motif", "p_frac"]`.
-  *Answer: mystery ≈ 0.83 → ≈ 0.89. Raw, `pq_motif` (range ~0–12) swamps `p_frac` (range
-  ~0–0.2) in the distance; standardizing gives them equal say.*
-- **Q5.10** *(written)* From these numbers, which feature set + scaling would you ship, and
-  on which accuracy figure did you base that? *Answer: standardized `["pq_motif", "p_frac"]`,
-  chosen on the mystery-set accuracy, since the test figure is saturated.*
+- **Q5.7** Load the mystery set, give it the same features, add `n_residues` to all three
+  tables.
+- **Q5.8** The six-number comparison above, collected in a `results` dict under the three
+  labels `'length'`, `'composition'`, `'motif + composition'`.
+- **Q5.9** Standardize using the **train** mean and SD, applied unchanged to test and mystery.
+  *Mystery 0.833 → 0.889.* The check catches standardizing each set with its own statistics,
+  which is the mistake the question warns about.
+- **Q5.10** *(written)* Which model would you ship, and on which column did you decide?
 
 ### 5d. Error analysis and the reveal
 
-- **Q5.11** With your chosen model, list the misclassified **mystery** proteins with their
-  true `grain` (instructor reveals `grains_mystery_key.csv`).
-  *Answer: usually 2 misses out of 18 — an oat avenin (M07/M18) called "gluten", and/or a
-  short HMW/D-type glutenin or hordein (M01/M10) called "gluten-free".*
-- **Q5.12** *(written)* Pick one miss and explain what about its sequence caused it.
-  *Answer: oat avenin really does carry `PQ`-rich repeats (avenin is a prolamin) — the model
-  is "wrong" about a case biology also treats as a gray area. HMW/D glutenins are gluten but
-  glycine-rich with fewer tight `PQ` repeats, so they look composition-wise like a safe grain.*
+- **Q5.11** Collect the misclassified mystery `seq_id`s. **Always exactly `M01` and `M10`** —
+  a D-hordein and an HMW glutenin, both gluten called gluten-free. M10's `pq_motif` is `0.00`:
+  not one `PQ` pair in the sequence. These are glycine-rich structural subunits, so the feature
+  is not wrong, the information simply is not there.
+- **The oat detail worth not skipping:** the *unstandardized* model (Q5.8) also misses **M18**,
+  an oat avenin, calling it gluten. Standardizing lets `p_frac` back into the decision and
+  rescues it. So the +1 protein between 0.833 and 0.889 has a name, and it is the same oat
+  borderline flagged at the end of Part 4.
+- **Q5.12** *(written)* Explain one miss in terms of what the features did and did not see.
 
-### 6e. Open-ended close
+### 5e. Open-ended close
 
-- **Q5.13** *(written, ~150 words)* Propose one additional feature to raise mystery-set
-  accuracy, name the grains it should help and why, and say how you'd check it genuinely helps
-  rather than just sounding plausible. Strong answers: a concrete feature (rate of `"QPQ"` or
-  a length-≥6 `PQ`-repeat run; fraction of residues inside any run of ≥4 alternating P/Q;
-  presence of a known epitope core such as `"PFPQPQLPY"`), a mechanism linking it to gluten,
-  and a real evaluation (re-check on the mystery set or cross-validate on `train` — not
-  re-scoring the data used to pick it).
+- **Q5.13** *(written, ~150 words)* Propose a feature, name who it should help and why, and say
+  how you would check it genuinely helps. The model answer refuses to re-score on the mystery
+  set — with 18 proteins one protein is 5.6 points — and cross-validates on `train` instead.
 
----
+### 5f. The library version (optional, unchecked)
+
+The planned "now do it with the real tools" step, built. Six lines of `KNeighborsClassifier`
+plus `StandardScaler` reproduce the hand-built numbers exactly (0.974 / 0.889), on the same
+split. Framed so `StandardScaler` is recognisably Q5.9, and closing on the point that a library
+computes a saturated test accuracy just as cheerfully as a meaningful one — the judgment is
+what the project was teaching. Requires scikit-learn (1.7.2 here); it is the last cell, so if
+it is missing nothing else breaks.
 
 ## Reviewing answers (unscored)
 

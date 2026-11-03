@@ -50,6 +50,8 @@ pandas>=2.0
 numpy>=1.24
 matplotlib>=3.7
 notebook>=7.0
+# Only needed for Part 5f, the optional "same thing with real tools" cell at the very end.
+scikit-learn>=1.3
 """
 
 

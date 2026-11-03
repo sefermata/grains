@@ -118,6 +118,106 @@ def check_q3_3(simulated_diffs, observed_diff):
     ])
 
 
+def check_q5_3(distance):
+    cases = [
+        ((np.array([0.0, 0.0]), np.array([3.0, 4.0])), 5.0),
+        ((np.array([1.0, 2.0, 3.0]), np.array([4.0, 6.0, 3.0])), 5.0),
+        ((np.array([2.5]), np.array([2.5])), 0.0),
+        ((np.array([1.0, 1.0]), np.array([0.0, 0.0])), np.sqrt(2.0)),
+    ]
+    try:
+        got = [float(distance(a, b)) for (a, b), _ in cases]
+    except Exception as e:
+        print('x  Q5.3: distance(point1, point2) raised ' + type(e).__name__ + ': ' + str(e)); return
+    checks = []
+    for ((a, b), want), g in zip(cases, got):
+        hint = 'distance(' + str(list(a)) + ', ' + str(list(b)) + ') should be ' + format(want, '.4g') + ', got ' + format(g, '.4g')
+        if abs(g - want ** 2) < 1e-9 and want > 0:
+            hint += '. That is the squared distance - take the square root'
+        checks.append((abs(g - want) < 1e-9, hint))
+    _report('Q5.3', checks)
+
+
+def check_q5_4(classify):
+    # Five training points on a line. The three at 0 are 'no', the two at 10 are 'yes',
+    # so with k=3 anything near 0 must come back 'no' and anything near 10 'yes'.
+    train_points = np.array([[0.0], [0.1], [0.2], [10.0], [10.1]])
+    train_labels = np.array(['no', 'no', 'no', 'yes', 'yes'])
+    try:
+        near_zero = classify(np.array([0.05]), train_points, train_labels, 3)
+        near_ten = classify(np.array([10.05]), train_points, train_labels, 3)
+        k1 = classify(np.array([9.0]), train_points, train_labels, 1)
+    except Exception as e:
+        print('x  Q5.4: classify(...) raised ' + type(e).__name__ + ': ' + str(e)); return
+    _report('Q5.4', [
+        (near_zero == 'no', "a point at 0.05 sits among the three 'no' points, so k=3 should give 'no', got " + repr(near_zero)),
+        (near_ten == 'yes', "a point at 10.05 has two 'yes' neighbours and then a far 'no'; k=3 should still give 'yes', got " + repr(near_ten)),
+        (k1 == 'yes', "with k=1 the single nearest point to 9.0 is at 10.0, which is 'yes', got " + repr(k1) + '. Are you using k, or a fixed number of neighbours?'),
+    ])
+
+
+def check_q5_5(test_accuracy):
+    if not isinstance(test_accuracy, (int, float, np.floating)):
+        print('x  Q5.5: test_accuracy should be a number between 0 and 1'); return
+    _report('Q5.5', [
+        (0 <= test_accuracy <= 1, 'an accuracy is a share, so it lands between 0 and 1; divide the number right by the number of rows'),
+        (abs(test_accuracy - 75 / 76) < 1e-9,
+         'with p_frac and q_frac, k=5, this split gives 75 of 76 correct (' + format(75 / 76, '.4f') + '), got ' + format(test_accuracy, '.4f')),
+    ])
+
+
+def check_q5_8(results):
+    # results: {feature-set label -> (test accuracy, mystery accuracy)}
+    want = {
+        'length': (65 / 76, 14 / 18),
+        'composition': (75 / 76, 15 / 18),
+        'motif + composition': (70 / 76, 15 / 18),
+    }
+    if not isinstance(results, dict):
+        print('x  Q5.8: results should be a dictionary of label -> (test accuracy, mystery accuracy)'); return
+    missing = [k for k in want if k not in results]
+    if missing:
+        print('x  Q5.8: results is missing ' + str(missing) + '; use exactly the three labels ' + str(sorted(want))); return
+    checks = []
+    for label, (wt, wm) in want.items():
+        try:
+            gt, gm = results[label]
+        except Exception:
+            checks.append((False, label + ' should map to a pair (test accuracy, mystery accuracy)')); continue
+        # Test accuracy is checked loosely on purpose. With one integer feature, 27 of the 76
+        # test proteins have a distance tie right at the k=5 boundary, and np.argsort breaks
+        # ties differently from sorted(), so two correct solutions can differ by ~0.05 here.
+        # The mystery column has no such wobble, so it is checked exactly - and it is the
+        # column this question is actually about.
+        checks.append((abs(gt - wt) < 0.06,
+                       label + ' test accuracy should be near ' + format(wt, '.3f') + ', got ' + format(gt, '.3f')))
+        checks.append((abs(gm - wm) < 1e-9,
+                       label + ' mystery accuracy should be ' + format(wm, '.4f') + ', got ' + format(gm, '.4f')))
+    _report('Q5.8', checks)
+
+
+def check_q5_9(std_test_accuracy, std_mystery_accuracy):
+    _report('Q5.9', [
+        (abs(std_test_accuracy - 74 / 76) < 1e-9,
+         'standardized, test accuracy should be 74 of 76 (' + format(74 / 76, '.4f') + '), got ' + format(std_test_accuracy, '.4f')),
+        (abs(std_mystery_accuracy - 16 / 18) < 1e-9,
+         'standardized, mystery accuracy should be 16 of 18 (' + format(16 / 18, '.4f') + '), got ' + format(std_mystery_accuracy, '.4f')
+         + '. Standardize using the TRAIN mean and SD, and apply that same transform to test and mystery'),
+    ])
+
+
+def check_q5_11(missed_ids):
+    try:
+        got = set(str(x) for x in missed_ids)
+    except Exception:
+        print('x  Q5.11: missed_ids should be a list of seq_id strings'); return
+    want = {'M01', 'M10'}
+    _report('Q5.11', [
+        (got == want, 'the standardized model misses exactly ' + str(sorted(want)) + ', got ' + str(sorted(got))
+         + '. Compare the predicted label with the true one from the key, and keep the seq_id where they differ'),
+    ])
+
+
 def check_q4_1(motif_rate):
     # Non-overlapping cases first, so a scaling mistake is reported as a scaling mistake.
     # Only once those pass does an overlap case fail, and then the overlap hint is the right one.
@@ -275,4 +375,33 @@ def check_q3_1(observed_diff, grains):
     _report('Q3.1', [
         (observed_diff > 0, 'subtract the non-gluten mean FROM the gluten mean, so the difference comes out positive'),
         (abs(observed_diff - (yes - no)) < 1e-9, 'observed_diff should be ' + format(yes - no, '.4f') + ', got ' + format(observed_diff, '.4f')),
+    ])
+
+
+def check_q5_1(train, test, grains):
+    n = grains.num_rows
+    try:
+        tr, te = train.num_rows, test.num_rows
+        ids = set(train.column('seq_id')) | set(test.column('seq_id'))
+    except Exception:
+        print('x  Q5.1: train and test should both be Tables with the same columns as grains'); return
+    _report('Q5.1', [
+        (tr == 175, 'train should hold 175 rows (70% of ' + str(n) + '), got ' + str(tr)),
+        (te == 76, 'test should hold the remaining 76 rows, got ' + str(te)),
+        (len(ids) == n, 'every protein should land in exactly one of train and test; found ' + str(len(ids)) + ' distinct seq_ids across the two'),
+        (len(set(train.column('seq_id')) & set(test.column('seq_id'))) == 0, 'train and test overlap - they must be different rows'),
+    ])
+
+
+def check_q5_7(mystery):
+    need = ['p_frac', 'q_frac', 'pq_motif', 'n_residues']
+    have = [c for c in need if c in mystery.labels]
+    if len(have) < len(need):
+        print('x  Q5.7: mystery is missing ' + str([c for c in need if c not in have])); return
+    seqs = mystery.column('sequence')
+    _report('Q5.7', [
+        (mystery.num_rows == 18, 'the mystery set holds 18 proteins, got ' + str(mystery.num_rows)),
+        (np.allclose(mystery.column('n_residues'), [len(s) for s in seqs]), 'n_residues should be the length of the sequence'),
+        (np.allclose(mystery.column('p_frac'), [s.count('P') / len(s) for s in seqs]), 'p_frac on mystery should use the same function as on grains'),
+        (np.allclose(mystery.column('pq_motif'), _true_motif(seqs)), 'pq_motif on mystery should use the same function as on grains'),
     ])

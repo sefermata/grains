@@ -296,6 +296,106 @@ def check_q3_3(simulated_diffs, observed_diff):
     ])
 
 
+def check_q5_3(distance):
+    cases = [
+        ((np.array([0.0, 0.0]), np.array([3.0, 4.0])), 5.0),
+        ((np.array([1.0, 2.0, 3.0]), np.array([4.0, 6.0, 3.0])), 5.0),
+        ((np.array([2.5]), np.array([2.5])), 0.0),
+        ((np.array([1.0, 1.0]), np.array([0.0, 0.0])), np.sqrt(2.0)),
+    ]
+    try:
+        got = [float(distance(a, b)) for (a, b), _ in cases]
+    except Exception as e:
+        print('x  Q5.3: distance(point1, point2) raised ' + type(e).__name__ + ': ' + str(e)); return
+    checks = []
+    for ((a, b), want), g in zip(cases, got):
+        hint = 'distance(' + str(list(a)) + ', ' + str(list(b)) + ') should be ' + format(want, '.4g') + ', got ' + format(g, '.4g')
+        if abs(g - want ** 2) < 1e-9 and want > 0:
+            hint += '. That is the squared distance - take the square root'
+        checks.append((abs(g - want) < 1e-9, hint))
+    _report('Q5.3', checks)
+
+
+def check_q5_4(classify):
+    # Five training points on a line. The three at 0 are 'no', the two at 10 are 'yes',
+    # so with k=3 anything near 0 must come back 'no' and anything near 10 'yes'.
+    train_points = np.array([[0.0], [0.1], [0.2], [10.0], [10.1]])
+    train_labels = np.array(['no', 'no', 'no', 'yes', 'yes'])
+    try:
+        near_zero = classify(np.array([0.05]), train_points, train_labels, 3)
+        near_ten = classify(np.array([10.05]), train_points, train_labels, 3)
+        k1 = classify(np.array([9.0]), train_points, train_labels, 1)
+    except Exception as e:
+        print('x  Q5.4: classify(...) raised ' + type(e).__name__ + ': ' + str(e)); return
+    _report('Q5.4', [
+        (near_zero == 'no', "a point at 0.05 sits among the three 'no' points, so k=3 should give 'no', got " + repr(near_zero)),
+        (near_ten == 'yes', "a point at 10.05 has two 'yes' neighbours and then a far 'no'; k=3 should still give 'yes', got " + repr(near_ten)),
+        (k1 == 'yes', "with k=1 the single nearest point to 9.0 is at 10.0, which is 'yes', got " + repr(k1) + '. Are you using k, or a fixed number of neighbours?'),
+    ])
+
+
+def check_q5_5(test_accuracy):
+    if not isinstance(test_accuracy, (int, float, np.floating)):
+        print('x  Q5.5: test_accuracy should be a number between 0 and 1'); return
+    _report('Q5.5', [
+        (0 <= test_accuracy <= 1, 'an accuracy is a share, so it lands between 0 and 1; divide the number right by the number of rows'),
+        (abs(test_accuracy - 75 / 76) < 1e-9,
+         'with p_frac and q_frac, k=5, this split gives 75 of 76 correct (' + format(75 / 76, '.4f') + '), got ' + format(test_accuracy, '.4f')),
+    ])
+
+
+def check_q5_8(results):
+    # results: {feature-set label -> (test accuracy, mystery accuracy)}
+    want = {
+        'length': (65 / 76, 14 / 18),
+        'composition': (75 / 76, 15 / 18),
+        'motif + composition': (70 / 76, 15 / 18),
+    }
+    if not isinstance(results, dict):
+        print('x  Q5.8: results should be a dictionary of label -> (test accuracy, mystery accuracy)'); return
+    missing = [k for k in want if k not in results]
+    if missing:
+        print('x  Q5.8: results is missing ' + str(missing) + '; use exactly the three labels ' + str(sorted(want))); return
+    checks = []
+    for label, (wt, wm) in want.items():
+        try:
+            gt, gm = results[label]
+        except Exception:
+            checks.append((False, label + ' should map to a pair (test accuracy, mystery accuracy)')); continue
+        # Test accuracy is checked loosely on purpose. With one integer feature, 27 of the 76
+        # test proteins have a distance tie right at the k=5 boundary, and np.argsort breaks
+        # ties differently from sorted(), so two correct solutions can differ by ~0.05 here.
+        # The mystery column has no such wobble, so it is checked exactly - and it is the
+        # column this question is actually about.
+        checks.append((abs(gt - wt) < 0.06,
+                       label + ' test accuracy should be near ' + format(wt, '.3f') + ', got ' + format(gt, '.3f')))
+        checks.append((abs(gm - wm) < 1e-9,
+                       label + ' mystery accuracy should be ' + format(wm, '.4f') + ', got ' + format(gm, '.4f')))
+    _report('Q5.8', checks)
+
+
+def check_q5_9(std_test_accuracy, std_mystery_accuracy):
+    _report('Q5.9', [
+        (abs(std_test_accuracy - 74 / 76) < 1e-9,
+         'standardized, test accuracy should be 74 of 76 (' + format(74 / 76, '.4f') + '), got ' + format(std_test_accuracy, '.4f')),
+        (abs(std_mystery_accuracy - 16 / 18) < 1e-9,
+         'standardized, mystery accuracy should be 16 of 18 (' + format(16 / 18, '.4f') + '), got ' + format(std_mystery_accuracy, '.4f')
+         + '. Standardize using the TRAIN mean and SD, and apply that same transform to test and mystery'),
+    ])
+
+
+def check_q5_11(missed_ids):
+    try:
+        got = set(str(x) for x in missed_ids)
+    except Exception:
+        print('x  Q5.11: missed_ids should be a list of seq_id strings'); return
+    want = {'M01', 'M10'}
+    _report('Q5.11', [
+        (got == want, 'the standardized model misses exactly ' + str(sorted(want)) + ', got ' + str(sorted(got))
+         + '. Compare the predicted label with the true one from the key, and keep the seq_id where they differ'),
+    ])
+
+
 def check_q4_1(motif_rate):
     # Non-overlapping cases first, so a scaling mistake is reported as a scaling mistake.
     # Only once those pass does an overlap case fail, and then the overlap hint is the right one.
@@ -456,6 +556,35 @@ def check_q3_1(observed_diff, grains):
         (observed_diff > 0, 'subtract the non-gluten mean FROM the gluten mean, so the difference comes out positive'),
         (abs(observed_diff - (yes - no)) < 1e-9, 'observed_diff should be ' + format(yes - no, '.4f') + ', got ' + format(observed_diff, '.4f')),
     ])
+
+
+def check_q5_1(train, test, grains):
+    n = grains.num_rows
+    try:
+        tr, te = train.num_rows, test.num_rows
+        ids = set(train.column('seq_id')) | set(test.column('seq_id'))
+    except Exception:
+        print('x  Q5.1: train and test should both be Tables with the same columns as grains'); return
+    _report('Q5.1', [
+        (tr == 175, 'train should hold 175 rows (70% of ' + str(n) + '), got ' + str(tr)),
+        (te == 76, 'test should hold the remaining 76 rows, got ' + str(te)),
+        (len(ids) == n, 'every protein should land in exactly one of train and test; found ' + str(len(ids)) + ' distinct seq_ids across the two'),
+        (len(set(train.column('seq_id')) & set(test.column('seq_id'))) == 0, 'train and test overlap - they must be different rows'),
+    ])
+
+
+def check_q5_7(mystery):
+    need = ['p_frac', 'q_frac', 'pq_motif', 'n_residues']
+    have = [c for c in need if c in mystery.labels]
+    if len(have) < len(need):
+        print('x  Q5.7: mystery is missing ' + str([c for c in need if c not in have])); return
+    seqs = mystery.column('sequence')
+    _report('Q5.7', [
+        (mystery.num_rows == 18, 'the mystery set holds 18 proteins, got ' + str(mystery.num_rows)),
+        (np.allclose(mystery.column('n_residues'), [len(s) for s in seqs]), 'n_residues should be the length of the sequence'),
+        (np.allclose(mystery.column('p_frac'), [s.count('P') / len(s) for s in seqs]), 'p_frac on mystery should use the same function as on grains'),
+        (np.allclose(mystery.column('pq_motif'), _true_motif(seqs)), 'pq_motif on mystery should use the same function as on grains'),
+    ])
 """
 
 CHECKS_PD_EXTRA = r"""
@@ -566,6 +695,35 @@ def check_q3_1(observed_diff, grains):
     _report('Q3.1', [
         (observed_diff > 0, 'subtract the non-gluten mean FROM the gluten mean, so the difference comes out positive'),
         (abs(observed_diff - (yes - no)) < 1e-9, 'observed_diff should be ' + format(yes - no, '.4f') + ', got ' + format(observed_diff, '.4f')),
+    ])
+
+
+def check_q5_1(train, test, grains):
+    n = len(grains)
+    try:
+        tr, te = len(train), len(test)
+        ids = set(train['seq_id']) | set(test['seq_id'])
+    except Exception:
+        print('x  Q5.1: train and test should both be DataFrames with the same columns as grains'); return
+    _report('Q5.1', [
+        (tr == 175, 'train should hold 175 rows (70% of ' + str(n) + '), got ' + str(tr)),
+        (te == 76, 'test should hold the remaining 76 rows, got ' + str(te)),
+        (len(ids) == n, 'every protein should land in exactly one of train and test; found ' + str(len(ids)) + ' distinct seq_ids across the two'),
+        (len(set(train['seq_id']) & set(test['seq_id'])) == 0, 'train and test overlap - they must be different rows'),
+    ])
+
+
+def check_q5_7(mystery):
+    need = ['p_frac', 'q_frac', 'pq_motif', 'n_residues']
+    have = [c for c in need if c in mystery.columns]
+    if len(have) < len(need):
+        print('x  Q5.7: mystery is missing ' + str([c for c in need if c not in have])); return
+    seqs = mystery['sequence'].values
+    _report('Q5.7', [
+        (len(mystery) == 18, 'the mystery set holds 18 proteins, got ' + str(len(mystery))),
+        (np.allclose(mystery['n_residues'].values, [len(s) for s in seqs]), 'n_residues should be the length of the sequence'),
+        (np.allclose(mystery['p_frac'].values, [s.count('P') / len(s) for s in seqs]), 'p_frac on mystery should use the same function as on grains'),
+        (np.allclose(mystery['pq_motif'].values, _true_motif(seqs)), 'pq_motif on mystery should use the same function as on grains'),
     ])
 """
 
@@ -1853,6 +2011,760 @@ def part4(track: str, version: str) -> list[dict]:
 
 
 # --------------------------------------------------------------------------- #
+#  Part 5
+# --------------------------------------------------------------------------- #
+
+def part5(track: str, version: str) -> list[dict]:
+    ds = track == "ds"
+    cells = [md(r"""
+        ## Part 5 — Prediction
+
+        Everything so far described the data you already have. This part does something
+        different: it builds a rule that takes a protein nobody has labeled and says *gluten*
+        or *not gluten*. That rule is a **classifier**, and the one you are about to write is
+        **k-nearest-neighbors**, or k-NN.
+
+        The idea is almost too simple to need a name. To label a new protein, find the `k`
+        proteins in your data that are most similar to it, and go with whatever most of them
+        are. "Similar" means close together when you plot the features — which is why Part 4
+        mattered, because it decided what close *means*.
+
+        This part also contains the project's real lesson, and it is not about classifiers.
+        You will measure the same model two ways, get two very different answers, and have to
+        work out which one to believe.
+    """)]
+
+    # ---- 5a. Setup ----------------------------------------------------------
+    cells.append(md(r"""
+        ### 5a. Splitting the data
+
+        ### Question 5.1
+
+        You cannot judge a model on the same proteins you built it from — it has already seen
+        the answers. So hold some back. Split `grains` into **`train`** (70%, the proteins the
+        classifier may look at) and **`test`** (the other 30%, kept out of sight until you
+        want a score).
+
+        The shuffle matters as much as the split. `grains.csv` is ordered by grain, all the
+        wheat together and all the rice together, so slicing it unshuffled would put entire
+        grains on one side and none on the other.
+
+        The first two lines are given, so everyone ends up with the same split and the same
+        numbers for the rest of the part.
+    """))
+    if ds:
+        split_given = (
+            "# GIVEN - don't change these two lines. The seed fixes the shuffle so your numbers\n"
+            "# match the ones quoted later in this part.\n"
+            "np.random.seed(5)\n"
+            "shuffled = grains.take(np.random.permutation(grains.num_rows))\n\n"
+            "n_train = int(0.7 * shuffled.num_rows)\n"
+        )
+        cells.append(md(r"""
+            **Hint:** `shuffled.take(np.arange(a, b))` gives you the rows from position `a` up
+            to (but not including) `b`.
+        """))
+        scaffold = split_given + (
+            "train = ...\n"
+            "test  = ...\n\n"
+            "print('train:', train.num_rows, ' test:', test.num_rows)\n"
+            "check_q5_1(train, test, grains)"
+        )
+        solution = split_given + (
+            "train = shuffled.take(np.arange(n_train))\n"
+            "test  = shuffled.take(np.arange(n_train, shuffled.num_rows))\n\n"
+            "print('train:', train.num_rows, ' test:', test.num_rows)\n"
+            "check_q5_1(train, test, grains)"
+        )
+    else:
+        split_given = (
+            "# GIVEN - don't change these two lines. The seed fixes the shuffle so your numbers\n"
+            "# match the ones quoted later in this part.\n"
+            "np.random.seed(5)\n"
+            "shuffled = grains.iloc[np.random.permutation(len(grains))].reset_index(drop=True)\n\n"
+            "n_train = int(0.7 * len(shuffled))\n"
+        )
+        cells.append(md(r"""
+            **Hint:** `shuffled.iloc[a:b]` gives you the rows from position `a` up to (but not
+            including) `b`, and `shuffled.iloc[a:]` gives everything from `a` onward.
+        """))
+        scaffold = split_given + (
+            "train = ...\n"
+            "test  = ...\n\n"
+            "print('train:', len(train), ' test:', len(test))\n"
+            "check_q5_1(train, test, grains)"
+        )
+        solution = split_given + (
+            "train = shuffled.iloc[:n_train]\n"
+            "test  = shuffled.iloc[n_train:]\n\n"
+            "print('train:', len(train), ' test:', len(test))\n"
+            "check_q5_1(train, test, grains)"
+        )
+    cells.append(solvable(version, scaffold=scaffold, solution=solution))
+
+    cells.append(md(r"""
+        ### Question 5.2
+
+        In `answer_q5_2`, write two or three sentences covering both halves of what you just
+        did: why the split has to happen **before** you look at any accuracy number, and why
+        the rows had to be **shuffled** first.
+    """))
+    cells.append(solvable(
+        version,
+        scaffold="answer_q5_2 = 'your answer here'\n\ncheck_written('Q5.2 written', answer_q5_2)",
+        solution=(
+            "answer_q5_2 = (\n"
+            "    'The point of the test set is to stand in for proteins the model has never seen, so '\n"
+            "    'it only means something while it stays unseen - if I look at it and then change the '\n"
+            "    'model, I have started fitting it and the number stops being honest. The shuffle is '\n"
+            "    'needed because grains.csv is ordered by grain, so an unshuffled 70/30 slice would '\n"
+            "    'put whole grains entirely in train and others entirely in test, and I would be '\n"
+            "    'measuring whether the model generalizes across grains rather than across proteins.'\n"
+            ")\n\ncheck_written('Q5.2 written', answer_q5_2)"
+        ),
+    ))
+
+    # ---- 5b. k-NN from scratch ---------------------------------------------
+    cells.append(md(r"""
+        ### 5b. Building k-NN from scratch
+
+        Three small functions, each one a question. Before them, one given helper.
+
+        A classifier works on **points**, not on table rows: each protein becomes a list of
+        numbers, one per feature. The cell below turns a table and a list of feature names into
+        an array with one row per protein and one column per feature. It is plumbing, so it is
+        written for you — but run it and look at what it prints, because every function after
+        this works on arrays shaped like that.
+    """))
+    if ds:
+        fm_src = (
+            "# GIVEN - just run this.\n"
+            "def feature_matrix(t, features):\n"
+            "    \"\"\"One row per protein, one column per feature.\"\"\"\n"
+            "    return np.array([t.column(f) for f in features]).T\n\n"
+            "def labels_of(t):\n"
+            "    return t.column('gluten')\n\n"
+            "example = feature_matrix(train, ['p_frac', 'q_frac'])\n"
+            "print('shape:', example.shape, '  (proteins, features)')\n"
+            "print('first three proteins:')\n"
+            "print(example[:3])"
+        )
+    else:
+        fm_src = (
+            "# GIVEN - just run this.\n"
+            "def feature_matrix(t, features):\n"
+            "    \"\"\"One row per protein, one column per feature.\"\"\"\n"
+            "    return t[features].values\n\n"
+            "def labels_of(t):\n"
+            "    return t['gluten'].values\n\n"
+            "example = feature_matrix(train, ['p_frac', 'q_frac'])\n"
+            "print('shape:', example.shape, '  (proteins, features)')\n"
+            "print('first three proteins:')\n"
+            "print(example[:3])"
+        )
+    cells.append(code(fm_src))
+
+    cells.append(md(r"""
+        ### Question 5.3
+
+        Write `distance(point1, point2)`: the straight-line distance between two points, each
+        given as an array of feature values.
+
+        In two dimensions this is the Pythagorean theorem — square the gap along each axis, add
+        the squares, take the square root. The same formula works for any number of features,
+        which is the whole reason k-NN does not care how many you give it.
+    """))
+    cells.append(solvable(
+        version,
+        scaffold=r"""
+            def distance(point1, point2):
+                return ...
+
+            check_q5_3(distance)
+        """,
+        solution=r"""
+            def distance(point1, point2):
+                return np.sqrt(np.sum((point1 - point2) ** 2))
+
+            check_q5_3(distance)
+        """,
+    ))
+
+    cells.append(md(r"""
+        ### Question 5.4
+
+        Write `classify(test_point, train_points, train_labels, k)`. It should measure the
+        distance from `test_point` to every row of `train_points`, find the `k` smallest, and
+        return whichever label is in the majority among those `k`.
+
+        `np.argsort(values)` returns the *positions* that would sort the array, smallest first
+        — so the first `k` of those are the positions of the `k` nearest training proteins.
+    """))
+    cells.append(solvable(
+        version,
+        scaffold=r"""
+            def classify(test_point, train_points, train_labels, k):
+                distances = ...   # one distance per training protein
+                nearest = ...     # positions of the k smallest
+                votes = train_labels[nearest]
+                return ...        # 'yes' or 'no', whichever is in the majority
+
+            check_q5_4(classify)
+        """,
+        solution=r"""
+            def classify(test_point, train_points, train_labels, k):
+                distances = np.array([distance(test_point, p) for p in train_points])
+                nearest = np.argsort(distances)[:k]
+                votes = train_labels[nearest]
+                return 'yes' if np.count_nonzero(votes == 'yes') > k / 2 else 'no'
+
+            check_q5_4(classify)
+        """,
+    ))
+
+    cells.append(md(r"""
+        ### Question 5.5
+
+        Write `accuracy(train_points, train_labels, eval_points, eval_labels, k)`: classify
+        every row of `eval_points` and return the share it gets right.
+
+        Then use it to score the classifier on `test`, using `p_frac` and `q_frac` as the
+        features and `k = 5`.
+    """))
+    cells.append(solvable(
+        version,
+        scaffold=r"""
+            def accuracy(train_points, train_labels, eval_points, eval_labels, k):
+                predictions = ...   # one prediction per row of eval_points
+                return ...          # the share that match eval_labels
+
+            features = ['p_frac', 'q_frac']
+            test_accuracy = accuracy(
+                feature_matrix(train, features), labels_of(train),
+                feature_matrix(test, features), labels_of(test), 5)
+
+            print('test accuracy:', round(test_accuracy, 4))
+            check_q5_5(test_accuracy)
+        """,
+        solution=r"""
+            def accuracy(train_points, train_labels, eval_points, eval_labels, k):
+                predictions = np.array([classify(p, train_points, train_labels, k) for p in eval_points])
+                return np.count_nonzero(predictions == eval_labels) / len(eval_labels)
+
+            features = ['p_frac', 'q_frac']
+            test_accuracy = accuracy(
+                feature_matrix(train, features), labels_of(train),
+                feature_matrix(test, features), labels_of(test), 5)
+
+            print('test accuracy:', round(test_accuracy, 4))
+            check_q5_5(test_accuracy)
+        """,
+    ))
+
+    cells.append(md(r"""
+        98.7% — 75 of 76. Against the 53% baseline from Q0.3, that looks like a finished
+        project.
+
+        ### Question 5.6
+
+        It is not. In `answer_q5_6`, give one concrete reason not to read that number as "how
+        often this would be right about a protein from a grain that isn't in this dataset."
+
+        Think about where the test proteins came from.
+    """))
+    cells.append(solvable(
+        version,
+        scaffold="answer_q5_6 = 'your answer here'\n\ncheck_written('Q5.6 written', answer_q5_6)",
+        solution=(
+            "answer_q5_6 = (\n"
+            "    'Train and test are random draws from the same 10 grains and the same protein '\n"
+            "    'families, so for almost every test protein there is a near-twin sitting in train - '\n"
+            "    'often another storage protein from the same grain. The model can lean on those '\n"
+            "    'grain-specific regularities instead of on anything about gluten, and none of that '\n"
+            "    'transfers to a grain it has never seen.'\n"
+            ")\n\ncheck_written('Q5.6 written', answer_q5_6)"
+        ),
+    ))
+
+    # ---- 5c. Features and scaling ------------------------------------------
+    cells.append(md(r"""
+        ### 5c. A harder test, and what it exposes
+
+        So you need proteins that are genuinely unlike the training data. `data/grains_mystery.csv`
+        holds 18 of them, chosen to be awkward on purpose: short high-molecular-weight and
+        D-type glutenins, which are gluten but do not look it, and oat avenins, which are not
+        gluten but do.
+
+        You do not get the labels. Those are in a separate file your instructor has, and the
+        checks below use it so you can still see how you did.
+
+        ### Question 5.7
+
+        Load the mystery set and give it the same feature columns `grains` has, using the same
+        functions from Parts 1 and 4. Then add `n_residues` — the protein's length — to
+        `train`, `test`, **and** `mystery`, since the next question uses it as a feature.
+    """))
+    if ds:
+        q57_scaffold = (
+            "mystery = Table.read_table('data/grains_mystery.csv')\n\n"
+            "mystery = mystery.with_columns(\n"
+            "    'p_frac', ...,\n"
+            "    'q_frac', ...,\n"
+            "    'pq_motif', ...,\n"
+            ")\n\n"
+            "# n_residues on all three tables\n"
+            "train   = train.with_columns('n_residues', ...)\n"
+            "test    = test.with_columns('n_residues', ...)\n"
+            "mystery = mystery.with_columns('n_residues', ...)\n\n"
+            "mystery.select('seq_id', 'protein_name', 'p_frac', 'pq_motif', 'n_residues').show(5)\n"
+            "check_q5_7(mystery)"
+        )
+        q57_solution = (
+            "mystery = Table.read_table('data/grains_mystery.csv')\n\n"
+            "mystery = mystery.with_columns(\n"
+            "    'p_frac', mystery.apply(proline_fraction, 'sequence'),\n"
+            "    'q_frac', mystery.apply(glutamine_fraction, 'sequence'),\n"
+            "    'pq_motif', mystery.apply(pq_motif_rate, 'sequence'),\n"
+            ")\n\n"
+            "# n_residues on all three tables\n"
+            "train   = train.with_columns('n_residues', train.apply(len, 'sequence'))\n"
+            "test    = test.with_columns('n_residues', test.apply(len, 'sequence'))\n"
+            "mystery = mystery.with_columns('n_residues', mystery.apply(len, 'sequence'))\n\n"
+            "mystery.select('seq_id', 'protein_name', 'p_frac', 'pq_motif', 'n_residues').show(5)\n"
+            "check_q5_7(mystery)"
+        )
+    else:
+        q57_scaffold = (
+            "mystery = pd.read_csv('data/grains_mystery.csv')\n\n"
+            "mystery['p_frac'] = ...\n"
+            "mystery['q_frac'] = ...\n"
+            "mystery['pq_motif'] = ...\n\n"
+            "# n_residues on all three frames\n"
+            "train = train.copy()\n"
+            "test = test.copy()\n"
+            "train['n_residues']   = ...\n"
+            "test['n_residues']    = ...\n"
+            "mystery['n_residues'] = ...\n\n"
+            "display(mystery[['seq_id', 'protein_name', 'p_frac', 'pq_motif', 'n_residues']].head(5))\n"
+            "check_q5_7(mystery)"
+        )
+        q57_solution = (
+            "mystery = pd.read_csv('data/grains_mystery.csv')\n\n"
+            "mystery['p_frac'] = mystery['sequence'].apply(proline_fraction)\n"
+            "mystery['q_frac'] = mystery['sequence'].apply(glutamine_fraction)\n"
+            "mystery['pq_motif'] = mystery['sequence'].apply(pq_motif_rate)\n\n"
+            "# n_residues on all three frames\n"
+            "train = train.copy()\n"
+            "test = test.copy()\n"
+            "train['n_residues']   = train['sequence'].apply(len)\n"
+            "test['n_residues']    = test['sequence'].apply(len)\n"
+            "mystery['n_residues'] = mystery['sequence'].apply(len)\n\n"
+            "display(mystery[['seq_id', 'protein_name', 'p_frac', 'pq_motif', 'n_residues']].head(5))\n"
+            "check_q5_7(mystery)"
+        )
+    cells.append(solvable(version, scaffold=q57_scaffold, solution=q57_solution))
+
+    cells.append(md(r"""
+        ### Question 5.8
+
+        Now score three different feature sets two ways each — on `test`, and on `mystery` —
+        with `k = 5` throughout. Collect the six numbers in a dictionary called `results`,
+        using exactly these three labels:
+
+        | label | features |
+        |---|---|
+        | `'length'` | `['n_residues']` |
+        | `'composition'` | `['p_frac', 'q_frac']` |
+        | `'motif + composition'` | `['pq_motif', 'p_frac']` |
+
+        Each value is a pair: `(test accuracy, mystery accuracy)`.
+
+        The mystery set has no `gluten` column, so the given line below fetches the true labels
+        from the instructor's key for scoring. That is the only thing it is used for.
+    """))
+    if ds:
+        key_line = (
+            "# GIVEN - the answer key, used only to score your predictions.\n"
+            "mystery_labels = Table.read_table('data/grains_mystery_key.csv').column('gluten')\n"
+        )
+        loop_body = (
+            "for label, features in feature_sets.items():\n"
+            "    tr_points = feature_matrix(train, features)\n"
+            "    tr_labels = labels_of(train)\n"
+            "    results[label] = (\n"
+            "        accuracy(tr_points, tr_labels, feature_matrix(test, features), labels_of(test), 5),\n"
+            "        accuracy(tr_points, tr_labels, feature_matrix(mystery, features), mystery_labels, 5),\n"
+            "    )\n"
+        )
+        show_results = (
+            "for label, (t, m) in results.items():\n"
+            "    print(f'{label:22} test {t:.3f}   mystery {m:.3f}')\n"
+        )
+    else:
+        key_line = (
+            "# GIVEN - the answer key, used only to score your predictions.\n"
+            "mystery_labels = pd.read_csv('data/grains_mystery_key.csv')['gluten'].values\n"
+        )
+        loop_body = (
+            "for label, features in feature_sets.items():\n"
+            "    tr_points = feature_matrix(train, features)\n"
+            "    tr_labels = labels_of(train)\n"
+            "    results[label] = (\n"
+            "        accuracy(tr_points, tr_labels, feature_matrix(test, features), labels_of(test), 5),\n"
+            "        accuracy(tr_points, tr_labels, feature_matrix(mystery, features), mystery_labels, 5),\n"
+            "    )\n"
+        )
+        show_results = (
+            "for label, (t, m) in results.items():\n"
+            "    print(f'{label:22} test {t:.3f}   mystery {m:.3f}')\n"
+        )
+    feature_sets_src = (
+        "feature_sets = {\n"
+        "    'length': ['n_residues'],\n"
+        "    'composition': ['p_frac', 'q_frac'],\n"
+        "    'motif + composition': ['pq_motif', 'p_frac'],\n"
+        "}\n\n"
+        "results = {}\n"
+    )
+    cells.append(solvable(
+        version,
+        scaffold=key_line + "\n" + feature_sets_src + "...   # fill results[label] = (test accuracy, mystery accuracy) for each set\n\n" + show_results + "check_q5_8(results)",
+        solution=key_line + "\n" + feature_sets_src + loop_body + "\n" + show_results + "check_q5_8(results)",
+    ))
+
+    cells.append(md(r"""
+        Read the two columns against each other.
+
+        On `test`, composition looks best and length looks nearly respectable — somewhere
+        around 0.86 to 0.91. If that were your only number you might well decide protein length
+        is a reasonable way to detect gluten. On `mystery`, length collapses to 0.778 while
+        composition holds 0.833. The test column barely separates the three; the mystery column
+        shows that one of them does not generalize at all.
+
+        (That range on the length row is not vagueness. With a single whole-number feature,
+        dozens of training proteins sit at *exactly* the same distance from a given test
+        protein, and which five you call "nearest" depends on how your sorting function happens
+        to break ties. It is a small reminder that an accuracy figure can move for reasons that
+        have nothing to do with whether the model is any good.)
+
+        This is the reality check the project is built around. A test set drawn from the same
+        grains mostly measures whether your model can recognize *neighbors of things it has
+        already seen*. That is an easier question than the one you care about, and it flatters
+        every feature set roughly equally.
+
+        ### Question 5.9
+
+        One thing is still wrong, and it is not the features. Look at the ranges: `pq_motif`
+        runs from 0 to about 15, while `p_frac` runs from 0.03 to 0.29. In the distance formula
+        those get squared and added as if they were the same kind of quantity, so a gap in
+        `pq_motif` counts for hundreds of times more than a gap in `p_frac`. The second feature
+        is barely being consulted.
+
+        The fix is **standardizing**: for each feature, subtract its mean and divide by its
+        standard deviation, so every feature arrives measured in standard deviations and gets
+        an equal say.
+
+        The means and SDs must come from **`train` only**, and the same numbers are then
+        applied to `test` and `mystery`. Using the mystery set's own mean would be letting the
+        model peek at data it is supposed to be judged on.
+
+        Re-score `['pq_motif', 'p_frac']` standardized, on both `test` and `mystery`.
+    """))
+    cells.append(solvable(
+        version,
+        scaffold=r"""
+            features = ['pq_motif', 'p_frac']
+            train_points = feature_matrix(train, features)
+
+            train_means = ...   # one mean per feature, from train
+            train_sds   = ...   # one standard deviation per feature, from train
+
+            def standardize(points):
+                return ...
+
+            std_test_accuracy = accuracy(
+                standardize(train_points), labels_of(train),
+                standardize(feature_matrix(test, features)), labels_of(test), 5)
+            std_mystery_accuracy = accuracy(
+                standardize(train_points), labels_of(train),
+                standardize(feature_matrix(mystery, features)), mystery_labels, 5)
+
+            print('standardized   test:', round(std_test_accuracy, 3),
+                  '  mystery:', round(std_mystery_accuracy, 3))
+            check_q5_9(std_test_accuracy, std_mystery_accuracy)
+        """,
+        solution=r"""
+            features = ['pq_motif', 'p_frac']
+            train_points = feature_matrix(train, features)
+
+            train_means = train_points.mean(axis=0)
+            train_sds   = train_points.std(axis=0)
+
+            def standardize(points):
+                return (points - train_means) / train_sds
+
+            std_test_accuracy = accuracy(
+                standardize(train_points), labels_of(train),
+                standardize(feature_matrix(test, features)), labels_of(test), 5)
+            std_mystery_accuracy = accuracy(
+                standardize(train_points), labels_of(train),
+                standardize(feature_matrix(mystery, features)), mystery_labels, 5)
+
+            print('standardized   test:', round(std_test_accuracy, 3),
+                  '  mystery:', round(std_mystery_accuracy, 3))
+            check_q5_9(std_test_accuracy, std_mystery_accuracy)
+        """,
+    ))
+
+    cells.append(md(r"""
+        Mystery accuracy went from 0.833 to 0.889 — one more protein out of eighteen — without
+        touching the features, the classifier, or `k`. All that changed was letting both
+        features count equally.
+
+        Notice too what happened on `test`: 0.921 to 0.974. Both numbers improved, but the test
+        number would have told you this was a modest tweak. The mystery number says it fixed a
+        real failure, and in a moment you will see exactly which protein it rescued.
+
+        ### Question 5.10
+
+        In `answer_q5_10`, say which feature set and scaling you would ship if someone had to
+        use this tomorrow — and, just as importantly, **which of the two accuracy columns you
+        based that on and why**.
+    """))
+    cells.append(solvable(
+        version,
+        scaffold="answer_q5_10 = 'your answer here'\n\ncheck_written('Q5.10 written', answer_q5_10)",
+        solution=(
+            "answer_q5_10 = (\n"
+            "    'Standardized pq_motif + p_frac, chosen on the mystery-set accuracy of 0.889. I am '\n"
+            "    'ignoring the test column on purpose: it sits at 0.92 to 0.99 for every option, "
+            "which '\n"
+            "    'is near enough saturated that it cannot tell a good feature set from a careless one. '\n"
+            "    'The mystery set is the only column that moved when I changed something that mattered.'\n"
+            ")\n\ncheck_written('Q5.10 written', answer_q5_10)"
+        ),
+    ))
+
+    # ---- 5d. Error analysis -------------------------------------------------
+    cells.append(md(r"""
+        ### 5d. Looking at what it got wrong
+
+        An accuracy is a summary, and summaries hide things. Two misses out of eighteen could
+        be two near-misses or two proteins the model has no hope with. The only way to know is
+        to look at them.
+
+        ### Question 5.11
+
+        Using the standardized model from Q5.9, classify every mystery protein and collect the
+        `seq_id` of each one it gets wrong into a list called `missed_ids`. Print them with
+        their true label and their features, so the next question has something to work with.
+    """))
+    if ds:
+        q511_scaffold = (
+            "std_train = standardize(feature_matrix(train, features))\n"
+            "std_mystery = standardize(feature_matrix(mystery, features))\n"
+            "train_labels = labels_of(train)\n\n"
+            "missed_ids = []\n"
+            "for i in np.arange(mystery.num_rows):\n"
+            "    predicted = ...\n"
+            "    truth = mystery_labels.item(i)\n"
+            "    if ...:\n"
+            "        missed_ids.append(mystery.column('seq_id').item(i))\n"
+            "        print(f\"{mystery.column('seq_id').item(i)}  true={truth:4} predicted={predicted:4} \"\n"
+            "              f\"pq_motif={mystery.column('pq_motif').item(i):5.2f} \"\n"
+            "              f\"p_frac={mystery.column('p_frac').item(i):.3f}  \"\n"
+            "              f\"{mystery.column('protein_name').item(i)}\")\n\n"
+            "check_q5_11(missed_ids)"
+        )
+        q511_solution = (
+            "std_train = standardize(feature_matrix(train, features))\n"
+            "std_mystery = standardize(feature_matrix(mystery, features))\n"
+            "train_labels = labels_of(train)\n\n"
+            "missed_ids = []\n"
+            "for i in np.arange(mystery.num_rows):\n"
+            "    predicted = classify(std_mystery[i], std_train, train_labels, 5)\n"
+            "    truth = mystery_labels.item(i)\n"
+            "    if predicted != truth:\n"
+            "        missed_ids.append(mystery.column('seq_id').item(i))\n"
+            "        print(f\"{mystery.column('seq_id').item(i)}  true={truth:4} predicted={predicted:4} \"\n"
+            "              f\"pq_motif={mystery.column('pq_motif').item(i):5.2f} \"\n"
+            "              f\"p_frac={mystery.column('p_frac').item(i):.3f}  \"\n"
+            "              f\"{mystery.column('protein_name').item(i)}\")\n\n"
+            "check_q5_11(missed_ids)"
+        )
+    else:
+        q511_scaffold = (
+            "std_train = standardize(feature_matrix(train, features))\n"
+            "std_mystery = standardize(feature_matrix(mystery, features))\n"
+            "train_labels = labels_of(train)\n\n"
+            "missed_ids = []\n"
+            "for i in np.arange(len(mystery)):\n"
+            "    predicted = ...\n"
+            "    truth = mystery_labels[i]\n"
+            "    row = mystery.iloc[i]\n"
+            "    if ...:\n"
+            "        missed_ids.append(row['seq_id'])\n"
+            "        print(f\"{row['seq_id']}  true={truth:4} predicted={predicted:4} \"\n"
+            "              f\"pq_motif={row['pq_motif']:5.2f} p_frac={row['p_frac']:.3f}  \"\n"
+            "              f\"{row['protein_name']}\")\n\n"
+            "check_q5_11(missed_ids)"
+        )
+        q511_solution = (
+            "std_train = standardize(feature_matrix(train, features))\n"
+            "std_mystery = standardize(feature_matrix(mystery, features))\n"
+            "train_labels = labels_of(train)\n\n"
+            "missed_ids = []\n"
+            "for i in np.arange(len(mystery)):\n"
+            "    predicted = classify(std_mystery[i], std_train, train_labels, 5)\n"
+            "    truth = mystery_labels[i]\n"
+            "    row = mystery.iloc[i]\n"
+            "    if predicted != truth:\n"
+            "        missed_ids.append(row['seq_id'])\n"
+            "        print(f\"{row['seq_id']}  true={truth:4} predicted={predicted:4} \"\n"
+            "              f\"pq_motif={row['pq_motif']:5.2f} p_frac={row['p_frac']:.3f}  \"\n"
+            "              f\"{row['protein_name']}\")\n\n"
+            "check_q5_11(missed_ids)"
+        )
+    cells.append(solvable(version, scaffold=q511_scaffold, solution=q511_solution))
+
+    cells.append(md(r"""
+        **The reveal.** Both misses are gluten proteins called gluten-free, and both are the
+        same kind of protein: **M01, a D-hordein from barley**, and **M10, a
+        high-molecular-weight glutenin from wheat**. Look at their numbers. M10's `pq_motif` is
+        `0.00` — not one `PQ` pair in the entire sequence — and its `p_frac` is 0.076, lower
+        than some rice proteins.
+
+        These are real gluten proteins. They are just the wrong *kind* of gluten protein. The
+        HMW and D-type subunits are glycine-rich structural proteins that give dough its
+        elasticity, and they carry almost none of the tandem `PQ` repeats that Part 4 taught
+        your feature to look for. A model built on `PQ` repeats is close to blind to them, and
+        no amount of tuning `k` will fix that — the information simply is not in the feature.
+
+        And one protein you did **not** miss: **M18, an oat avenin**. The unstandardized model
+        from Q5.8 called it gluten, because its `pq_motif` of 2.67 is high for a safe grain.
+        Standardizing let `p_frac` back into the decision, and at 0.084 its proline content is
+        clearly in safe-grain territory. That is the protein the rescaling rescued — and it is
+        the same oat borderline you met at the end of Part 4.
+
+        ### Question 5.12
+
+        Pick one of the two misses. In `answer_q5_12`, explain what it is about that protein's
+        sequence that caused the model to get it wrong — not "the model is bad", but what the
+        features did and did not see.
+    """))
+    cells.append(solvable(
+        version,
+        scaffold="answer_q5_12 = 'your answer here'\n\ncheck_written('Q5.12 written', answer_q5_12)",
+        solution=(
+            "answer_q5_12 = (\n"
+            "    'M10, the high-molecular-weight glutenin, has a pq_motif of 0.00 and a p_frac of '\n"
+            "    '0.076. It is genuinely gluten, but HMW subunits are glycine-rich elastic proteins '\n"
+            "    'rather than the proline- and glutamine-rich repeat proteins the immune reaction is '\n"
+            "    'about, so neither of my two features registers anything. Its nearest neighbours in '\n"
+            "    'feature space are rice and maize proteins, and it gets their label. The feature is '\n"
+            "    'not wrong about PQ repeats; this protein just does not have any.'\n"
+            ")\n\ncheck_written('Q5.12 written', answer_q5_12)"
+        ),
+    ))
+
+    # ---- 5e. Open-ended close ----------------------------------------------
+    cells.append(md(r"""
+        ### 5e. What would you do next?
+
+        ### Question 5.13
+
+        The last question has no checkable answer. In `answer_q5_13`, about 150 words:
+
+        1. **Propose one more feature** that might raise mystery-set accuracy. Be concrete
+           enough that someone could code it — a rate, a count, a fraction of something
+           specific — not "use machine learning".
+        2. **Name which proteins it should help and why.** Tie it to something real about the
+           sequences, the way `pq_motif` ties to tandem repeats.
+        3. **Say how you would check it genuinely helps** rather than merely sounding
+           plausible. This is the hard part, and Q5.9 is the warning: the test column moved
+           for a change that barely mattered.
+    """))
+    cells.append(solvable(
+        version,
+        scaffold="answer_q5_13 = 'your answer here'\n\ncheck_written('Q5.13 written', answer_q5_13)",
+        solution=(
+            "answer_q5_13 = (\n"
+            "    'I would add the rate of the tripeptide QQQ per 100 residues. The two proteins the '\n"
+            "    'model misses, M01 and M10, are HMW and D-type subunits that carry almost no tandem '\n"
+            "    'PQ repeats, but they are still glutamine-rich in long runs, so a glutamine-run '\n"
+            "    'feature could catch what the PQ feature cannot while staying specific to gluten - '\n"
+            "    'rice and maize storage proteins are not built from glutamine runs either. '\n"
+            "    'To check it, I would not just add it and rerun the mystery set, because with 18 '\n"
+            "    'proteins one lucky protein is a 5.6 point swing and I would be choosing the feature '\n"
+            "    'on the same number I then quote. I would instead cross-validate on train alone: '\n"
+            "    'split it into folds, compare mystery-free accuracy with and without the feature, '\n"
+            "    'and only look at the mystery set once, at the end, to report the result.'\n"
+            ")\n\ncheck_written('Q5.13 written', answer_q5_13)"
+        ),
+    ))
+
+    # ---- 5f. The library version -------------------------------------------
+    other = "pandas and scikit-learn" if ds else "scikit-learn"
+    cells.append(md(f"""
+        ### 5f. The same thing, the way you would actually do it
+
+        Optional, and nothing below is checked.
+
+        You just built k-NN from its definition, which is the only way to really know what it
+        does. In practice nobody writes that loop — they call a library. The cell below does
+        the whole of 5b through 5c in about six lines with **{other}**, on the same split, and
+        should land on the same numbers you got by hand.
+
+        Two things worth noticing. `StandardScaler` is Q5.9: fit on train, applied to
+        everything else, for exactly the reason you worked out there. And the library makes it
+        just as easy to compute a saturated test accuracy as a meaningful mystery one — it has
+        no opinion about which number deserves your trust. That judgment stays yours, and it is
+        the part of this project worth keeping.
+    """))
+    if ds:
+        sk_src = (
+            "from sklearn.neighbors import KNeighborsClassifier\n"
+            "from sklearn.preprocessing import StandardScaler\n\n"
+            "features = ['pq_motif', 'p_frac']\n"
+            "scaler = StandardScaler().fit(feature_matrix(train, features))\n\n"
+            "model = KNeighborsClassifier(n_neighbors=5)\n"
+            "model.fit(scaler.transform(feature_matrix(train, features)), labels_of(train))\n\n"
+            "print('sklearn test   :', round(model.score(scaler.transform(feature_matrix(test, features)), labels_of(test)), 3))\n"
+            "print('sklearn mystery:', round(model.score(scaler.transform(feature_matrix(mystery, features)), mystery_labels), 3))\n"
+            "print('yours          :', round(std_test_accuracy, 3), '/', round(std_mystery_accuracy, 3))"
+        )
+    else:
+        sk_src = (
+            "from sklearn.neighbors import KNeighborsClassifier\n"
+            "from sklearn.preprocessing import StandardScaler\n\n"
+            "features = ['pq_motif', 'p_frac']\n"
+            "scaler = StandardScaler().fit(train[features])\n\n"
+            "model = KNeighborsClassifier(n_neighbors=5)\n"
+            "model.fit(scaler.transform(train[features]), train['gluten'])\n\n"
+            "print('sklearn test   :', round(model.score(scaler.transform(test[features]), test['gluten']), 3))\n"
+            "print('sklearn mystery:', round(model.score(scaler.transform(mystery[features]), mystery_labels), 3))\n"
+            "print('yours          :', round(std_test_accuracy, 3), '/', round(std_mystery_accuracy, 3))"
+        )
+    cells.append(code(sk_src))
+
+    cells.append(md(r"""
+        ---
+        **Project done.**
+
+        You started with strings of letters and ended with a classifier you can defend, which
+        is a different thing from a classifier that scores well. Along the way the honest
+        answer kept being less tidy than the number suggested: a gap that was real but not
+        useful, a feature that looked fine until you asked it about maize, a 98.7% that meant
+        much less than it sounded like, and two proteins that are gluten and simply do not look
+        it.
+
+        The part worth carrying out of here is not k-NN. It is the habit of asking what a
+        number was measured on before deciding what it means.
+    """))
+    return cells
+
+
+# --------------------------------------------------------------------------- #
 #  assembly
 # --------------------------------------------------------------------------- #
 
@@ -1881,6 +2793,7 @@ def build(track: str, version: str) -> dict:
         *part2(track, version),
         *part3(track, version),
         *part4(track, version),
+        *part5(track, version),
     ]
     return {"cells": cells, "metadata": NB_METADATA, "nbformat": 4, "nbformat_minor": 4}
 
