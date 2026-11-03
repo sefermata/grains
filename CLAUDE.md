@@ -1,6 +1,8 @@
 # CLAUDE.md
 
-Orientation for a session picking this repo up. Two linked projects live here.
+Orientation for a session picking this repo up. Three projects live here, all drawing on the
+same grain/gluten data: the research project (1) is the substantive one, and (2) and (3) are
+coursework built on top of its data.
 
 ## 1. Research project (repo root) — grain peptides × HLA-DQ2.5
 
@@ -158,7 +160,41 @@ Parts 0–3 reviewed and revised; Parts 4–5 await the user's read-through.
 `./rebuild.sh`, which runs `build_notebooks.py` and then executes both solutions notebooks —
 Part 3's simulation makes the `datascience` run take ~11 s, which is expected.
 
-## Conventions (both projects)
+## 3. Database project — `csci52-project/`
+
+CSCI 52 (PostgreSQL class) final project, **solo**. Migrates the research project's curated
+CSVs into a normalized PostgreSQL schema — *Prolamin Labs: Epitope Provenance Database*.
+
+The framing: the research data is provenance-critical and lives in flat files, so the four
+classes of silent error already found by hand audit (wrong PMIDs, E09's form/sequence
+contradiction, the fabricated flanks, 4OZI's reversed chain lettering) become database
+constraints that reject the bad row at insert time. **This reuses the research project's data
+read-only — it is not a new source of truth for it.** `data/reference/*.csv` stays canonical.
+
+- `PROPOSAL.md` — the submitted 2-page proposal (deliverable 1, due 11/02/2026).
+- `PROPOSAL.docx` — pandoc build of the above for Canvas; regenerate with
+  `pandoc PROPOSAL.md -o PROPOSAL.docx`, don't hand-edit it.
+- `SCOPE_NOTES.md` — working notes; the long first draft. Holds the advanced-features list
+  (for the 11/30 solution) and the normalization write-up (for the 11/16 design doc) that
+  were cut from the proposal for length. `PROPOSAL.md` wins where they disagree.
+
+**Planned scope:** 14 entities (minimum is 8, with 40 attributes and every entity related to
+at least two others). `grain`, `protein_family`, `protein` (1,595 rows), `epitope`,
+`hla_allele`, `epitope_restriction` (M:N), `publication`, `epitope_publication` (M:N),
+`structure`, `structure_chain`, `modeling_method`, `model_run`, `rmsd_measurement` (180 rows),
+`binding_score`. `structure_chain` is its own entity *because of* the 4OZI bug — chain role is
+data, never inferred from the chain letter.
+
+Two project rules worth carrying into the schema: the AlphaFold-ToS constraint that
+`modeling.assert_scorable()` enforces in code becomes a **trigger** on `binding_score`, and
+`verified` status changes get an **audit table**.
+
+**Remaining deliverables:** Database Design (ERD + data dictionary + 3NF + DDL) **11/16**;
+Final Solution + Demo + Report **11/30**. No late submissions — a minute past 11:55 pm is zero.
+
+**State (2026-11-02):** proposal written and docx built; nothing else started.
+
+## Conventions (all three projects)
 
 - **American spelling everywhere** — code, comments, docstrings, prose.
 - Teaching code: explicit step-by-step, not clever one-liners.
