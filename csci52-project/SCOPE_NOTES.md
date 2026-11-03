@@ -5,7 +5,9 @@ because most of what was cut from the submitted two-page version is material the
 phases need verbatim: the advanced-features list feeds the 11/30 solution, and the
 normalization note feeds the 11/16 design document.
 
-The submitted proposal is `PROPOSAL.md`. Where the two disagree, that file wins.
+The submitted proposal is `PROPOSAL.docx`, written and edited directly in Word. Where it and
+these notes disagree, the `.docx` wins. (`PROPOSAL.md` is the earlier markdown draft and is
+also not authoritative.)
 
 ---
 

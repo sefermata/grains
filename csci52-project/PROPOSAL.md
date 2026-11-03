@@ -1,5 +1,11 @@
 # Project Proposal — CSCI 52 Final Database Project
 
+> **This is the markdown draft, not the submitted proposal.**
+> The proposal is now written and edited directly in **`PROPOSAL.docx`**, which is the
+> authoritative copy — where the two disagree, the `.docx` is right and this file is stale.
+> Nothing regenerates `PROPOSAL.docx` from this file, and `rebuild.sh` deliberately leaves
+> it alone. This draft is kept only because it is the text the first `.docx` was built from.
+
 **Project / Organization name:** Prolamin Labs — *Epitope Provenance Database (EPD)*
 
 **Submitted by:** S. Foster (solo) · Proposal due 11/02/2026

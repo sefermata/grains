@@ -171,12 +171,27 @@ contradiction, the fabricated flanks, 4OZI's reversed chain lettering) become da
 constraints that reject the bad row at insert time. **This reuses the research project's data
 read-only — it is not a new source of truth for it.** `data/reference/*.csv` stays canonical.
 
-- `PROPOSAL.md` — the submitted 2-page proposal (deliverable 1, due 11/02/2026).
-- `PROPOSAL.docx` — pandoc build of the above for Canvas; regenerate with
-  `pandoc PROPOSAL.md -o PROPOSAL.docx`, don't hand-edit it.
+- **`PROPOSAL.docx` — the submitted proposal, and the authoritative copy** (deliverable 1,
+  due 11/02/2026). The user writes and edits this **directly in Word**. It is a source file,
+  not a build artifact: nothing regenerates it, nothing may overwrite it, and it is tracked
+  in git for that reason. Reading it means unzipping it — it is a zip of XML.
+- `PROPOSAL.md` — the earlier markdown draft the first `.docx` was built from. **Stale by
+  design.** Kept for reference; don't edit it expecting the submission to change, and don't
+  rebuild the `.docx` from it.
 - `SCOPE_NOTES.md` — working notes; the long first draft. Holds the advanced-features list
   (for the 11/30 solution) and the normalization write-up (for the 11/16 design doc) that
-  were cut from the proposal for length. `PROPOSAL.md` wins where they disagree.
+  were cut from the proposal for length. Not authoritative either.
+- `rebuild.sh` — builds Word files from markdown for *later* deliverables (`REPORT.md`,
+  not yet written). **`PROPOSAL.md` is deliberately not in its source list**; adding it
+  would overwrite the hand-edited `PROPOSAL.docx`. This already happened once while the
+  file was open in Word.
+- `reference.docx` — pandoc style template: 12pt, double-spaced, 1" margins, which the
+  **final report** explicitly requires. Applied to `REPORT.md` only — double-spacing the
+  proposal would have run it from ~3 pages to ~5 against a 2-page brief.
+
+**Assignment contradicts itself on report length:** the Overview says "at least 5 pages,
+double-spaced", the Final Report section says "maximum 5-page". Ask the instructor before
+11/30.
 
 **Planned scope:** 14 entities (minimum is 8, with 40 attributes and every entity related to
 at least two others). `grain`, `protein_family`, `protein` (1,595 rows), `epitope`,

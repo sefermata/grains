@@ -1,0 +1,2 @@
+# Word's lock files -- these exist only while a .docx is open in Word.
+~$*.docx
