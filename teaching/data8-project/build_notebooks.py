@@ -2379,13 +2379,14 @@ def part5(track: str, version: str) -> list[dict]:
 
         Each value is a pair: `(test accuracy, mystery accuracy)`.
 
-        The mystery set has no `gluten` column, so the given line below fetches the true labels
-        from the instructor's key for scoring. That is the only thing it is used for.
+        The mystery set has no `gluten` column, so the given line below asks the checks
+        module for the true labels, which is where they are kept. Scoring your predictions
+        is the only thing they are used for — don't reach for them anywhere else.
     """))
     if ds:
         key_line = (
-            "# GIVEN - the answer key, used only to score your predictions.\n"
-            "mystery_labels = Table.read_table('data/grains_mystery_key.csv').column('gluten')\n"
+            "# GIVEN - the held-out answer key, used only to score your predictions.\n"
+            "mystery_labels = mystery_answer_key()\n"
         )
         loop_body = (
             "for label, features in feature_sets.items():\n"
@@ -2402,8 +2403,8 @@ def part5(track: str, version: str) -> list[dict]:
         )
     else:
         key_line = (
-            "# GIVEN - the answer key, used only to score your predictions.\n"
-            "mystery_labels = pd.read_csv('data/grains_mystery_key.csv')['gluten'].values\n"
+            "# GIVEN - the held-out answer key, used only to score your predictions.\n"
+            "mystery_labels = mystery_answer_key()\n"
         )
         loop_body = (
             "for label, features in feature_sets.items():\n"
@@ -2768,6 +2769,50 @@ def part5(track: str, version: str) -> list[dict]:
 #  assembly
 # --------------------------------------------------------------------------- #
 
+def mystery_key_source() -> str:
+    """Embed the mystery-set labels into the generated checks module.
+
+    Part 5 needs the true labels to score predictions against, but the key CSV is
+    instructor-only and `package.py` keeps it out of the student zip. Reading the CSV
+    from the notebook therefore fails for every student. The labels are baked in here
+    instead, because the checks module *is* shipped - and it already quotes expected
+    answers in its hints, so this gives nothing away that was being withheld.
+
+    Order is positional: row i of grains_mystery.csv gets label i. Asserted below
+    against the seq_id columns, because a silent misalignment here would show up only
+    as a slightly wrong accuracy - a plausible-looking wrong number.
+    """
+    import csv
+
+    with open(HERE / "data" / "grains_mystery_key.csv", newline="") as f:
+        key_rows = list(csv.DictReader(f))
+    with open(HERE / "data" / "grains_mystery.csv", newline="") as f:
+        mystery_rows = list(csv.DictReader(f))
+
+    key_ids = [r["seq_id"] for r in key_rows]
+    mystery_ids = [r["seq_id"] for r in mystery_rows]
+    if key_ids != mystery_ids:
+        raise SystemExit(
+            "grains_mystery_key.csv and grains_mystery.csv are not in the same seq_id "
+            f"order:\n  key:     {key_ids}\n  mystery: {mystery_ids}"
+        )
+
+    labels = [r["gluten"] for r in key_rows]
+    if not set(labels) <= {"yes", "no"}:
+        raise SystemExit(f"unexpected gluten labels in the key: {sorted(set(labels))}")
+
+    rendered = ", ".join("'" + label + "'" for label in labels)
+    return (
+        "\n\ndef mystery_answer_key():\n"
+        '    """The true labels for data/grains_mystery.csv, in file order.\n'
+        "\n"
+        "    Part 5 scores predictions against these. Baked in rather than read from a\n"
+        "    CSV so the student package does not need the instructor-only key file.\n"
+        '    """\n'
+        "    return np.array([" + rendered + "])\n"
+    )
+
+
 def checks_source(track: str) -> str:
     """The full text of the generated checks_*.py module for one track."""
     header = CHECKS_FILE_HEADER.format(
@@ -2775,7 +2820,7 @@ def checks_source(track: str) -> str:
         extra_imports="from datascience import Table, are\n" if track == "ds" else "",
     )
     body = CHECKS_BASE + "\n" + (CHECKS_DS_EXTRA if track == "ds" else CHECKS_PD_EXTRA)
-    return header + body
+    return header + body + mystery_key_source()
 
 
 def build(track: str, version: str) -> dict:

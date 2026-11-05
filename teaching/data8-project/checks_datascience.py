@@ -405,3 +405,12 @@ def check_q5_7(mystery):
         (np.allclose(mystery.column('p_frac'), [s.count('P') / len(s) for s in seqs]), 'p_frac on mystery should use the same function as on grains'),
         (np.allclose(mystery.column('pq_motif'), _true_motif(seqs)), 'pq_motif on mystery should use the same function as on grains'),
     ])
+
+
+def mystery_answer_key():
+    """The true labels for data/grains_mystery.csv, in file order.
+
+    Part 5 scores predictions against these. Baked in rather than read from a
+    CSV so the student package does not need the instructor-only key file.
+    """
+    return np.array(['yes', 'no', 'no', 'no', 'no', 'yes', 'no', 'yes', 'yes', 'yes', 'no', 'yes', 'yes', 'no', 'yes', 'yes', 'no', 'no'])
