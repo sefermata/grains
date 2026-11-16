@@ -203,21 +203,49 @@ read-only — it is not a new source of truth for it.** `data/reference/*.csv` s
 double-spaced", the Final Report section says "maximum 5-page". Ask the instructor before
 11/30.
 
-**Planned scope:** 14 entities (minimum is 8, with 40 attributes and every entity related to
-at least two others). `grain`, `protein_family`, `protein` (1,595 rows), `epitope`,
-`hla_allele`, `epitope_restriction` (M:N), `publication`, `epitope_publication` (M:N),
-`structure`, `structure_chain`, `modeling_method`, `model_run`, `rmsd_measurement` (180 rows),
-`binding_score`. `structure_chain` is its own entity *because of* the 4OZI bug — chain role is
-data, never inferred from the chain letter.
+**Schema: 16 tables, 116 columns, 72 constraints (24 FKs), 7 domains, 5 enums, 27 indexes.**
+Rubric minimums are 8 tables / 40 attributes / every entity linked to ≥2 others — all cleared,
+and the link count is checked mechanically, not by eye. `sql/01_schema.sql`.
+
+The proposal said 14 entities; it is 16, because two of the proposed tables failed the
+connected-to-two-others rule and the fixes were substantive:
+- `modeling_method` became **`software_tool`**, covering scorers as well as modelers, so
+  `binding_score.tool_id` names the scorer by FK — which is what makes the AlphaFold-ToS
+  trigger enforceable at all.
+- **`tool_template`** (M:N, tool ↔ structure) is new: it records which structures sit in a
+  tool's template library, making the CP3 circularity finding queryable (1S9V is itself one of
+  PANDORA's 136 templates).
+- **`verification_audit`** gained `evidence_pmid` → `publication`, so a verification change
+  records the paper it rested on.
+
+`structure_chain` is its own entity *because of* the 4OZI bug — chain role is data, never
+inferred from the chain letter.
+
+**The four documented failure classes are now constraints**, which is the design's actual
+argument: `publication` as its own table + FK (wrong PMIDs); `CHECK (form <> 'deamidated' OR
+position('E' IN extended_sequence) > 0)` (E09); `CHECK (position(core_9mer IN
+extended_sequence) > 0)` plus range-equals-length (fabricated flanks); stored
+`structure_chain.role` + an `rmsd_angstrom` domain capped at 500 Å (4OZI's 62 Å).
 
 Two project rules worth carrying into the schema: the AlphaFold-ToS constraint that
 `modeling.assert_scorable()` enforces in code becomes a **trigger** on `binding_score`, and
 `verified` status changes get an **audit table**.
 
-**Remaining deliverables:** Database Design (ERD + data dictionary + 3NF + DDL) **11/16**;
-Final Solution + Demo + Report **11/30**. No late submissions — a minute past 11:55 pm is zero.
+**Remaining deliverables:** Database Design (ERD + data dictionary + 3NF + DDL), extended
+**11/16 → 11/22**; Final Solution + Demo + Report **11/30**. No late submissions — a minute
+past 11:55 pm is zero.
 
-**State (2026-11-02):** proposal written and docx built; nothing else started.
+**PostgreSQL runs on a school server**, not this Mac — there is no `psql`, server, Docker or
+pgAdmin locally, so **nothing in `sql/` has ever been executed.** `01_schema.sql` passes only
+an offline structural check (balanced parens/quotes, terminated statements, every FK naming a
+real table, connectivity counts); that is not the same as running. Run it on the server first
+and see what it rejects. Two unknowns that change the SQL, both still unanswered:
+`SELECT version();` (schema targets PG 12+) and whether the account can `CREATE ROLE` —
+shared servers often forbid it, and the 11/30 security marks need roles and grants.
+
+**State (2026-11-15):** proposal submitted and accepted. `sql/01_schema.sql` written, untested.
+Still to build for 11/22: data dictionary (generate from the DDL so it cannot drift),
+normalization write-up (seed material is in `SCOPE_NOTES.md`), ERD last once keys are settled.
 
 ## Priority
 
