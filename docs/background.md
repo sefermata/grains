@@ -352,7 +352,10 @@ decoys would flatter the result).
 
 ## 5. Where the project stands
 
-Full detail in [`checkpoints.md`](checkpoints.md). The short version:
+Full detail in [`checkpoints.md`](checkpoints.md). **Dates re-set 2026-11-02:** the
+November-2026 PhD application cycle is no longer the target, so the plan now runs to a complete
+piece by **2026-12-31** instead, with November largely committed to a graded database course.
+The short version:
 
 ### Checkpoint 1 — get the inputs right ✅
 
@@ -404,7 +407,7 @@ binding happens. The reverse pattern would have been a warning.
 
 Figure: `results/figures/af_vs_1S9V_overlay.png`.
 
-### Checkpoint 3 — run the real thing ⬅️ **current**, due 2026-10-20
+### Checkpoint 3 — run the real thing ⬅️ **current**, due 2026-12-07
 
 Build structures for roughly 40–50 complexes (the 17-row panel plus matched controls), score
 them all, write `data/processed/scores.csv`.
@@ -417,19 +420,20 @@ permitted route for anything that gets scored.
 `grains.modeling.assert_scorable()` enforces this in code, default-deny, so the forbidden
 combination fails loudly rather than producing a PRODIGY number that looks perfectly valid.
 
-### Checkpoint 4 — the statistics, due 2026-10-30
+### Checkpoint 4 — the statistics, due 2026-12-17
 
 Do toxic peptides score better than safe ones, and is the difference real? Plus a sequence
 baseline (NetMHCIIpan via IEDB) to ask where structure adds signal beyond sequence.
 
-### Checkpoint 5 — complete draft, due 2026-11-07
+### Checkpoint 5 — complete draft, due 2026-12-30
 
 Notebook running top to bottom, `report.md`, README with a headline figure.
 
-### 2026-11-07 → 11-28 — finishing touches and fixes
+### Finishing touches and fixes — undated
 
-Revision, better figures, stretch goals. The draft exists from Nov 7, so this window improves
-it rather than producing it.
+Revision, better figures, stretch goals. The draft exists from 12-30, so this window improves it
+rather than producing it — and it has no deadline, because there is no application pending to
+revise against (see below).
 
 ---
 
@@ -450,7 +454,7 @@ Instances so far:
 - A readiness check that passed on an unvalidated MODELLER license.
 
 The habit that catches them: **assert the assumption in code, and keep the bad case as a
-regression test.** 50 tests, green.
+regression test.** 80 tests, green.
 
 ---
 

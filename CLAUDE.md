@@ -9,7 +9,9 @@ coursework built on top of its data.
 **Question:** do grain-derived peptides that bind HLA-DQ2.5 explain which cereals are toxic in
 celiac disease? Model known gluten epitopes + matched control peptides from safe grains in the
 DQ2.5 groove, score binding, test whether it separates toxic (wheat/barley/rye) from safe.
-This is the user's comp-bio PhD-application portfolio piece (applications due end of Nov 2026).
+This is the user's comp-bio PhD-application portfolio piece. **Not applying in the Nov 2026
+cycle — decided 2026-11-02**; the piece is being finished and parked complete by **2026-12-31**,
+then re-aimed at a later cycle from a finished state.
 
 **Framing that keeps getting muddled — hold it:**
 - No "gluten receptor". Target = the **HLA-DQ2.5 peptide-binding groove** (MHC class II).
@@ -34,7 +36,7 @@ docs/background.md    the biology, the question, what each pipeline stage is for
                       be read cold; becomes the report's introduction
 docs/pandora_setup.md what was broken in csb-pandora 0.9 and how it's patched — read before
                       touching the PANDORA route
-docs/checkpoints.md   the 5-checkpoint plan, dated 2026-09-08 → 2026-11-28
+docs/checkpoints.md   the 5-checkpoint plan, dated 2026-09-08 → 2026-12-31 (re-dated 11-02)
 ```
 
 **PANDORA needs a compatibility layer** (`src/grains/pandora_compat.py`, imported *before*
@@ -59,17 +61,25 @@ python -m pytest -q                      # 80 tests, currently green
 Python is Anaconda at `/opt/anaconda3/bin/python3` (3.13). `PYTHONPATH=src` for the module,
 or rely on `pyproject.toml`'s `pythonpath`.
 
-**State (2026-10-06):** **Checkpoints 1 and 2 both done.** Checkpoint 3 (model + score the
-panel) is next, due 2026-10-20.
+**State (2026-11-02):** **Checkpoints 1 and 2 done, and Checkpoint 3's gate passed.** What
+remains is the back half of CP3 — `build_controls.py`, modeling the ~40–50 complexes, `scoring.py`,
+`scores.csv` — then CP4 and CP5, none of them started. The project has not moved since 10-06;
+attention went to the teaching and database projects.
 
-**Timeline pulled in 2026-10-06 at the user's request:** everything substantive done by
-**2026-11-07**, then 11-07 → 11-28 is finishing touches and fixes. CP3 keeps 10-20; CP4 moved
-11-03 → **10-30**; CP5 moved 11-17 → **11-07** and rescoped to *complete draft* rather than
-polished. The squeeze lands on CP4/CP5 and buys three weeks of revision against an existing
-draft instead of eleven days of slippage buffer. Consequence to respect: **CP3 now has no
-slack**, so it carries an explicit go/no-go gate at **2026-10-13** — PANDORA on E01 alone,
-measuring accuracy *and* wall-clock *and* disk, with a pre-agreed scoped-down panel (~34
-complexes) and a pre-agreed fallback if accuracy is poor. Don't let CP3 drift past that gate.
+**Timeline re-dated 2026-11-02 — not applying this cycle.** Target is now a complete, parked
+piece by **2026-12-31**: CP3 → **12-07**, CP4 → **12-17**, CP5 (complete draft) → **12-30**, and
+the finishing-touches window becomes **undated** (2027, before any application) rather than
+revision scheduled across Christmas for an application that isn't happening.
+
+**The constraint that actually shapes it is CSCI 52, not this project.** Hard graded deadlines
+**11-16** and **11-30**, no late submission — November belongs to project (3). So "end of 2026"
+is a **~4.5-week December window**; plan against 4.5 weeks, not eight. The one research task
+worth taking out of November is `build_controls.py`, because it unblocks the panel modeling run,
+which is one to four hours of *unattended* compute the machine can do while attention is
+elsewhere. Treat **12-01** as this project's real restart date.
+
+**Risk being managed by the 12-31 target:** not a missed application — drift. A complete draft
+can be re-aimed at any cycle; a project stalled mid-Checkpoint-3 goes stale and costs re-learning.
 
 *Checkpoint 1.* Reference data built; proteome fetcher run (1,595 proteins; coverage gap for
 teff/pearl-millet/amaranth is real, note it, don't hide it). All 17 peptide rows are now
@@ -208,6 +218,14 @@ Two project rules worth carrying into the schema: the AlphaFold-ToS constraint t
 Final Solution + Demo + Report **11/30**. No late submissions — a minute past 11:55 pm is zero.
 
 **State (2026-11-02):** proposal written and docx built; nothing else started.
+
+## Priority
+
+**No fixed order between the three (set 2026-11-02)** — ask or pick per session. Note the hard
+external dates though: CSCI 52 (3) has graded deadlines on **11-16** and **11-30** with no late
+submission, the teaching project (2) has a real Tutor Center audience and is mid-flight with
+Parts 4–5 awaiting the user's read-through, and the research project (1) is self-imposed and
+restarts **12-01**.
 
 ## Conventions (all three projects)
 

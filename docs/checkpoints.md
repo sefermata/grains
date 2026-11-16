@@ -1,32 +1,52 @@
 # Checkpoint plan
 
-Application due end of November 2026. Kickoff 2026-09-08. Each checkpoint ends with something
-you can show and talk about.
+Kickoff 2026-09-08. Each checkpoint ends with something you can show and talk about.
+
+**Not applying this cycle — decided 2026-11-02.** The end-of-November-2026 application deadline
+that shaped this plan is gone. The replacement target is to **finish the piece and park it
+complete by 2026-12-31** rather than leave it stalled mid-pipeline, and to re-aim it at a later
+cycle from a finished state instead of a half-built one.
 
 New in the project? Read [`background.md`](background.md) first — the biology, the question, and
 what each pipeline stage is for.
 
-Time estimate assumes ~8–12 h/week; adjust as noted.
+Time estimate assumes ~8–12 h/week on this project — but see the timeline below: November is
+largely committed to CSCI 52's graded deadlines, so this project's remaining hours land in
+December.
 
-**Timeline pulled in 2026-10-06.** Original plan ran Checkpoint 5 to 2026-11-17 with eleven
-days of buffer. Revised: **everything substantive is done by 2026-11-07**, and 11-07 → 11-28 is
-finishing touches and fixes. Checkpoints 1 and 2 are unchanged (done); Checkpoint 3 keeps its
-10-20 date because it is the heaviest compute lift and already scheduled tight. The compression
-lands on Checkpoints 4 and 5:
+## Timeline — re-dated 2026-11-02
+
+Checkpoints 1 and 2 are done, and so is Checkpoint 3's gate. What remains is the back half of
+Checkpoint 3, then 4 and 5.
+
+**The binding constraint is no longer this project.** CSCI 52 has hard graded deadlines on
+**2026-11-16** (database design) and **2026-11-30** (final solution, demo, report), and no late
+submission is accepted. November belongs to that. So "end of 2026" for this project means a
+**~4.5-week December window**, not the eight weeks the phrase suggests — plan against 4.5.
 
 | Checkpoint | Was | Now |
 |---|---|---|
-| 3 — full panel + scoring | 2026-10-20 | **2026-10-20** (unchanged) |
-| 4 — analysis & baseline | 2026-11-03 | **2026-10-30** |
-| 5 — writeup & polish | 2026-11-17 | **2026-11-07** |
-| finishing touches / fixes | 11-17 → 11-28 (11 days) | **11-07 → 11-28 (3 weeks)** |
+| 3 — full panel + scoring | 2026-10-20 | **2026-12-07** |
+| 4 — analysis & baseline | 2026-10-30 | **2026-12-17** |
+| 5 — complete draft | 2026-11-07 | **2026-12-30** |
+| finishing touches / fixes | 11-07 → 11-28 | **undated — 2027, before any application** |
 
-*Why this is an improvement, not just a squeeze:* a report written once against a deadline is
-worse than a draft written early and revised for three weeks. Moving Checkpoint 5 to 11-07
-converts buffer-for-slippage into revision time, which is where a portfolio piece actually
-gets better. The cost is that **Checkpoint 3 now has no slack** — it was the one unknown-duration
-stage (PANDORA on ~40–50 complexes, disk-constrained), so it gets an explicit go/no-go gate
-below rather than being allowed to drift.
+**The one thing worth starting in November.** The panel modeling run is one to four hours of
+*unattended* compute for ~40–50 complexes (measured at the gate), so the machine can do it while
+attention is on CSCI 52. What it needs first is `build_controls.py` — a few hours of actual work
+that unblocks hours of free work. That is the highest-leverage November task on this project,
+and the only one worth taking out of CSCI 52's month.
+
+**Why the finishing-touches window is undated rather than squeezed into the holidays.** Its
+entire value was the cold re-read, and the 2026-10-06 compression existed to buy three weeks of
+revision *ahead of an application*. With no application pending, scheduling revision across
+Christmas buys nothing. Get the draft complete by 12-30; re-read it in the new year, when the
+next cycle actually becomes the question.
+
+*Historical note (2026-10-06).* The plan was once pulled in so that everything substantive
+finished by 2026-11-07, trading slippage buffer for revision time and leaving Checkpoint 3 with
+no slack plus an explicit go/no-go gate at 10-13. The gate passed on 10-06 and that compression
+is now moot — but the gate's findings govern the modeling protocol and stay load-bearing.
 
 ---
 
@@ -201,7 +221,7 @@ presentable on its own — it's the number that makes any later RMSD mean someth
 
 ---
 
-## Checkpoint 3 — Full panel + scoring  (due 2026-10-20)
+## Checkpoint 3 — Full panel + scoring  (due 2026-12-07)
 
 **Goal:** every panel peptide modeled and scored.
 
@@ -230,10 +250,12 @@ to reach for AlphaFold Server here instead.
   rather than to a panel average, and report length as a covariate or use per-residue
   normalized scores — never compare raw buried surface area across different lengths.
 
-**Go/no-go gate — decide by 2026-10-13.** This stage has no slack under the pulled-in timeline,
-and its duration is the one genuine unknown in the project (PANDORA's first run builds a local
-MHC template database, on a disk-constrained machine). So the first task is a single peptide,
-not the panel, and the decision is explicit rather than discovered late:
+**Go/no-go gate — passed 2026-10-06; retained for the record.** The gate's deadline is history
+(it existed because the pulled-in timeline left this stage no slack), but its *findings* still
+govern how the panel is modeled, so the conditions and results below stay. At the time, this
+stage's duration was the one genuine unknown in the project — PANDORA's first run builds a local
+MHC template database, on a disk-constrained machine — so the first task was a single peptide
+rather than the panel, with the decision made explicitly rather than discovered late:
 
 - Run PANDORA on **E01** alone and RMSD it against 1S9V, using the Checkpoint 2 apparatus and
   its measured scale. Record wall-clock time and disk used.
@@ -325,7 +347,7 @@ not the panel, and the decision is explicit rather than discovered late:
 
 ---
 
-## Checkpoint 4 — Analysis & baseline  (due 2026-10-30)
+## Checkpoint 4 — Analysis & baseline  (due 2026-12-17)
 
 **Goal:** turn scores into a defensible answer.
 
@@ -358,7 +380,7 @@ not the panel, and the decision is explicit rather than discovered late:
 
 ---
 
-## Checkpoint 5 — Complete draft  (due 2026-11-07)
+## Checkpoint 5 — Complete draft  (due 2026-12-30)
 
 **Goal:** the whole thing exists end to end. Rough in places is fine — complete is the bar, not
 polished. Everything after this date improves a draft that already exists.
@@ -374,10 +396,11 @@ polished. Everything after this date improves a draft that already exists.
 
 ---
 
-## Finishing touches & fixes  (2026-11-07 → 11-28)
+## Finishing touches & fixes  (undated — 2027, before any application)
 
-Three weeks against an existing draft. Nothing here is load-bearing — if a given item does not
-happen, the portfolio piece is still complete and defensible. Ordered by value.
+Work against an existing draft, with no deadline attached. Nothing here is load-bearing — if a
+given item never happens, the piece is still complete and defensible. Do it when a cycle becomes
+real again, not in December. Ordered by value.
 
 - [ ] Read the report cold after a few days away and fix what does not survive that. This is
       the single highest-value item in the window and the reason the draft moved to 11-07.
@@ -389,6 +412,7 @@ happen, the portfolio piece is still complete and defensible. Ordered by value.
       DQ2.5 pockets), which is the actual story worth a headline figure. Needs disk space
       freed up first (no Xcode CLT / low disk currently blocks a ChimeraX/PyMOL install).
 - [ ] Application text itself — the research-interest paragraphs that reference this work.
+      Deferred with the application; nothing to write until a cycle is chosen.
 - [ ] Open Checkpoint 1 item: the `E10` `DQ8-glia-γ1a` vs `g1` name-suffix question, if the
       Sollid 2020 text becomes reachable (paywalled as of 2026-10-05).
 - [ ] Optional stretch: a second HLA allele (DQ8), or ancient-wheat (einkorn/emmer) prolamins.
@@ -407,6 +431,8 @@ happen, the portfolio piece is still complete and defensible. Ordered by value.
 | Sparse UniProt coverage for teff / millets | Drop to a smaller grain set; note the data gap explicitly in the report |
 | Peptide sequence errors propagate | Checkpoint 1 verification gate; `verified == yes` required before modeling |
 | Scope creep | TCR step, MD refinement, and extra alleles are explicitly out of scope for v1 |
-| **Checkpoint 3 has no slack** (pulled-in timeline) | Explicit go/no-go gate at 2026-10-13 on a single peptide, with a pre-agreed scoped-down panel (~34 complexes) and a pre-agreed fallback if accuracy is poor. The decision is made on measured time and disk, not discovered at 10-20 |
+| ~~Checkpoint 3 has no slack~~ | **Retired 2026-11-02** — the gate passed on 10-06 and the deadline it protected is gone. The scoped-down ~34-complex panel stays available as a fallback if December runs short |
+| **November is committed to CSCI 52** (hard deadlines 11-16, 11-30, no late submission) | Do not plan research tasks into November beyond `build_controls.py` + kicking off the unattended panel run. Treat 12-01 as this project's real restart date |
+| **Deadline removal becomes indefinite drift** | The 12-31 target is the whole point of the re-date: the risk being managed is a project parked mid-pipeline going stale, not a missed application. A complete draft is re-aimable at any cycle; a stalled Checkpoint 3 is not |
 | **PANDORA template database fills the disk** | Measure disk used during the E01 gate run before committing to the panel; machine was at 94% / 13 GB free on 2026-10-05 |
-| Compressed Checkpoint 4/5 squeezes the writeup | The 11-07 → 11-28 window is revision against a complete draft, so the squeeze costs polish, not completeness |
+| ~~Compressed Checkpoint 4/5 squeezes the writeup~~ | **Retired 2026-11-02** — the compression it described is gone with the application deadline. The replacement pressure is the short December window, covered by the rows above |
