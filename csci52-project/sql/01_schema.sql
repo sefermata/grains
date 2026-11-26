@@ -79,7 +79,10 @@ CREATE TYPE celiac_status AS ENUM ('toxic', 'safe', 'intermediate');
 
 -- How well established that status is, kept separate from the status itself
 -- so a confident call and a provisional one are distinguishable.
-CREATE TYPE status_confidence AS ENUM ('established', 'probable', 'uncertain');
+-- 'contested' is not hedging either: oat's status is actively disputed in the
+-- literature, which is a different state from merely uncertain.
+CREATE TYPE status_confidence AS ENUM
+    ('established', 'probable', 'contested', 'uncertain');
 
 -- Whether a peptide carries the glutamine-to-glutamate change that the human
 -- enzyme TG2 makes. This is the single most consequential column in the
@@ -277,8 +280,11 @@ CREATE TABLE epitope (
     canonical_name     varchar(40) NOT NULL UNIQUE,
     source_accession   uniprot_accession NOT NULL,
     grain_id           integer     NOT NULL,
-    core_9mer          aa_core_9   NOT NULL,
+    -- Nullable: a long context peptide spans several overlapping epitopes and
+    -- so has no single core. See spans_multiple_epitopes below.
+    core_9mer          aa_core_9,
     extended_sequence  aa_sequence NOT NULL,
+    spans_multiple_epitopes boolean NOT NULL DEFAULT false,
     range_start        integer     NOT NULL,
     range_end          integer     NOT NULL,
     form               peptide_form NOT NULL,
@@ -301,7 +307,14 @@ CREATE TABLE epitope (
     -- noticed. The core must literally occur inside the extended sequence --
     -- the cheapest expression of "these two columns describe one peptide".
     CONSTRAINT epitope_core_within_extended
-        CHECK (position(core_9mer IN extended_sequence) > 0),
+        CHECK (core_9mer IS NULL
+               OR position(core_9mer IN extended_sequence) > 0),
+
+    -- A core may only be absent when the row says why. The 33-mer carries six
+    -- overlapping DQ2.5 epitopes, so no one 9-mer describes it; every other
+    -- panel row must name its core.
+    CONSTRAINT epitope_core_required_unless_multi
+        CHECK (spans_multiple_epitopes OR core_9mer IS NOT NULL),
 
     -- The stated range must match the sequence it claims to describe.
     CONSTRAINT epitope_range_ordered CHECK (range_end > range_start),
@@ -340,7 +353,11 @@ CREATE INDEX epitope_verified_idx ON epitope (is_verified);
 COMMENT ON TABLE epitope IS
     'T-cell epitopes: the peptides presented in the groove. Panel is 17 rows.';
 COMMENT ON COLUMN epitope.core_9mer IS
-    'The nine residues read by the groove. Must occur within extended_sequence.';
+    'The nine residues read by the groove. Must occur within extended_sequence. '
+    'Null only where spans_multiple_epitopes is true.';
+COMMENT ON COLUMN epitope.spans_multiple_epitopes IS
+    'True for context peptides holding several overlapping epitopes, such as the '
+    'alpha-gliadin 33-mer, which contains six.';
 
 
 -- Which receptor presents which epitope. M:N -- an epitope can be presented by
