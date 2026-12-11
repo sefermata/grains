@@ -26,9 +26,27 @@ cd "$(dirname "$0")" || exit 1
 
 # The markdown files to convert. REPORT.md is skipped until it is written.
 # Never add PROPOSAL.md -- see the warning at the top of this file.
+#
+# docs/NORMALIZATION.md and docs/DATA_DICTIONARY.md are the Database Design
+# deliverable, alongside the ER diagram. Both are safe to overwrite: they are
+# themselves generated, by make_normalization.py and make_data_dictionary.py.
+# Run those two first if the schema has changed.
+#
+# Both are wide tables -- set the page to landscape in Word before printing.
+# !!! docs/DATA_DICTIONARY.md and docs/NORMALIZATION.md were removed from this
+# !!! list on 2026-11-30. Both .docx files are now hand-formatted in Word --
+# !!! landscape, table styles, column widths, and a Constraints column -- and
+# !!! that formatting exists nowhere else. They have the same status as
+# !!! PROPOSAL.docx: the .docx is the original. Do not add them back.
+# !!!
+# !!! The .md files are still generated, by make_data_dictionary.py and
+# !!! make_normalization.py, and are still worth regenerating -- they are the
+# !!! place to read correct, current text to copy into Word. They just no
+# !!! longer build over the top of the Word files.
 sources=(REPORT.md)
 
 failures=0
+skipped=0
 built=0
 
 for source in "${sources[@]}"; do
@@ -39,6 +57,21 @@ for source in "${sources[@]}"; do
     fi
 
     output="${source%.md}.docx"
+
+    # Refuse to clobber hand edits. If the .docx is newer than the .md it came
+    # from, someone has been editing it in Word since it was built, and those
+    # edits exist nowhere else. This is the failure that destroyed a
+    # hand-edited PROPOSAL.docx once; it is cheaper to check than to remember.
+    if [ -f "$output" ] && [ "$output" -nt "$source" ]; then
+        echo
+        echo "--- SKIPPING ${output}"
+        echo "    It is newer than ${source}, so it has been edited in Word."
+        echo "    Rebuilding would throw those edits away."
+        echo "    To rebuild anyway, delete ${output} first, or run:"
+        echo "        touch ${source}"
+        skipped=$((skipped + 1))
+        continue
+    fi
 
     # Pick the styling for this particular file. See the note at the top.
     case "$source" in
@@ -63,6 +96,12 @@ for source in "${sources[@]}"; do
     echo "    ${spacing}"
 
     if pandoc "$source" "${style[@]}" -o "$output"; then
+        # Give the .docx the same timestamp as the .md it was built from, so
+        # a freshly built file is never mistaken for a hand-edited one. Any
+        # later save from Word moves it forward, which is what the skip check
+        # above looks for.
+        touch -r "$source" "$output"
+
         # A rough page guide only: ~500 words per page single-spaced, ~250
         # double-spaced, and tables and headings do not follow either rule.
         # No substitute for opening the file and looking at the page count.
@@ -78,7 +117,7 @@ done
 
 echo
 if [ "$failures" -eq 0 ]; then
-    echo "All good -- ${built} file(s) rebuilt."
+    echo "All good -- ${built} file(s) rebuilt, ${skipped} left alone."
     echo "Open the .docx and check the real page count before uploading."
 else
     echo "${failures} file(s) failed. See the output above."

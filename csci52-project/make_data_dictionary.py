@@ -1,20 +1,24 @@
 #!/usr/bin/env python3
-"""Generate the data dictionary from sql/01_schema.sql.
+"""Generate docs/DATA_DICTIONARY.md from sql/01_schema.sql.
 
-Contributors: S. Foster (sole author)
+Contributors: Sarah Foster (sole author)
 
-The dictionary is a required deliverable, and a hand-written one drifts from the
-schema the first time a column changes. So it is generated: the DDL is the single
-source of truth and this script reads it.
+    python3 make_data_dictionary.py
 
-    python3 make_data_dictionary.py        # writes docs/DATA_DICTIONARY.md
+The format follows the complete sample design the instructor supplied: one
+small table per database table, with the columns
 
-This is a small purpose-built reader for the SQL *this project* writes, not a
-general PostgreSQL parser. That is a deliberate limit, and the reason the script
-asserts rather than guesses: if it meets a construct it does not understand it
-stops and says so, instead of quietly emitting a dictionary with a column
-missing. A dictionary that is confidently incomplete is worse than no dictionary,
-because nothing downstream would notice.
+    P/F | Field Name | Caption | Data Type | Field Size | Notes
+
+Two earlier versions of this script were more elaborate than the deliverable
+asks for -- a 3,400-word per-column reference, then a one-row-per-table
+summary with a design-summary block. The sample is plainer than both.
+
+Nothing structural is hand-written here, so the dictionary cannot drift from
+the database. Table descriptions come from COMMENT ON TABLE in the DDL. The
+field captions are the one hand-written part, since a caption derived from a
+column name only restates it; the generator refuses to run if any column is
+missing one, so a new column cannot slip through undocumented.
 """
 
 import re
@@ -23,426 +27,496 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SCHEMA = HERE / "sql" / "01_schema.sql"
-OUTPUT = HERE / "docs" / "DATA_DICTIONARY.md"
-
-# Column definitions start with an identifier; table-level constraints start
-# with the CONSTRAINT keyword. Anything else in a table body is unexpected.
-CONSTRAINT_RE = re.compile(r"^CONSTRAINT\s+(\w+)\s+(.*)$", re.S | re.I)
-COLUMN_RE = re.compile(
-    r"""^(?P<name>\w+)\s+                 # column name
-         (?P<type>.+?)                    # type, possibly multi-word
-         (?P<flags>(\s+(NOT\s+NULL|NULL|PRIMARY\s+KEY|UNIQUE
-                        |DEFAULT\s+.+?|GENERATED\s+ALWAYS\s+AS\s+IDENTITY))*)
-         \s*$""",
-    re.S | re.I | re.X,
-)
+OUT = HERE / "docs" / "DATA_DICTIONARY.md"
 
 
 def strip_comments(text):
-    """Remove -- comments without touching -- inside string literals."""
-    out_lines = []
+    out = []
     for line in text.split("\n"):
-        out, i, in_string = [], 0, False
-        while i < len(line):
-            ch = line[i]
-            if in_string:
-                if ch == "'":
-                    if i + 1 < len(line) and line[i + 1] == "'":
-                        out.append("''")
-                        i += 2
-                        continue
-                    in_string = False
-                out.append(ch)
-            elif ch == "'":
-                in_string = True
-                out.append(ch)
-            elif ch == "-" and i + 1 < len(line) and line[i + 1] == "-":
+        quoted, cut, i = False, len(line), 0
+        while i < len(line) - 1:
+            if line[i] == "'":
+                quoted = not quoted
+            elif line[i:i + 2] == "--" and not quoted:
+                cut = i
                 break
-            else:
-                out.append(ch)
             i += 1
-        out_lines.append("".join(out))
-    return "\n".join(out_lines)
+        out.append(line[:cut].rstrip())
+    return "\n".join(out)
 
 
-def split_top_level(text, separator):
-    """Split on a separator that is outside both parentheses and strings."""
-    parts, current, depth, in_string = [], [], 0, False
+def split_top(text):
+    parts, depth, cur = [], 0, []
     for ch in text:
-        if in_string:
-            current.append(ch)
-            if ch == "'":
-                in_string = False
-            continue
-        if ch == "'":
-            in_string = True
-        elif ch == "(":
+        if ch == "(":
             depth += 1
         elif ch == ")":
             depth -= 1
-        elif ch == separator and depth == 0:
-            parts.append("".join(current).strip())
-            current = []
-            continue
-        current.append(ch)
-    tail = "".join(current).strip()
-    if tail:
-        parts.append(tail)
-    return parts
-
-
-def normalize(text):
-    """Collapse whitespace so multi-line definitions read as one line."""
-    return re.sub(r"\s+", " ", text).strip()
+        if ch == "," and depth == 0:
+            parts.append("".join(cur)); cur = []
+        else:
+            cur.append(ch)
+    if "".join(cur).strip():
+        parts.append("".join(cur))
+    return [p.strip() for p in parts if p.strip()]
 
 
 def parse(sql):
-    code = strip_comments(sql)
-    statements = split_top_level(code, ";")
+    nc = strip_comments(sql)
+    domains = dict(re.findall(r"CREATE DOMAIN (\w+) AS ([A-Za-z]+(?:\s*\([^)]*\))?)", nc))
+    dchecks = dict(re.findall(r"CREATE DOMAIN (\w+) AS [^;]*?CHECK \((.*?)\);", nc, re.S))
+    enums = {m.group(1): re.findall(r"'([^']*)'", m.group(2))
+             for m in re.finditer(r"CREATE TYPE (\w+) AS ENUM\s*\(([^)]*)\)", nc, re.S)}
+    udts = set(domains) | set(enums)
 
-    tables = {}
-    order = []
-
-    for statement in statements:
-        match = re.match(r"\s*CREATE TABLE (\w+)\s*\((.*)\)\s*$", statement, re.S | re.I)
-        if not match:
-            continue
-        name, body = match.group(1), match.group(2)
-        order.append(name)
-        columns, constraints = [], []
-
-        for part in split_top_level(body, ","):
-            flat = normalize(part)
-            con = CONSTRAINT_RE.match(flat)
-            if con:
-                constraints.append({"name": con.group(1), "body": con.group(2)})
+    tables = []
+    for m in re.finditer(r"CREATE TABLE (\w+)\s*\((.*?)\n\);", nc, re.S):
+        name, body = m.group(1), m.group(2)
+        cols, pk, fks, uniq, checks, named = [], [], [], [], [], []
+        for item in split_top(body):
+            flat = " ".join(item.split())
+            if not flat:
                 continue
-            col = COLUMN_RE.match(flat)
-            if not col:
-                # Refuse to guess. An unparsed line means a silently missing row.
-                sys.exit(f"ERROR: cannot parse this definition in {name}:\n  {flat}")
-            columns.append(
-                {
-                    "name": col.group("name"),
-                    "type": normalize(col.group("type")),
-                    "flags": normalize(col.group("flags") or ""),
-                }
-            )
+            if flat.upper().startswith(("CONSTRAINT", "PRIMARY KEY", "FOREIGN KEY",
+                                        "UNIQUE", "CHECK")):
+                cn = re.match(r"CONSTRAINT (\w+)\s+(.*)$", flat, re.I)
+                cname, cbody = (cn.group(1), cn.group(2)) if cn else ("", flat)
+                if cn:
+                    named.append(cname)
+                if re.search(r"\bCHECK\b", cbody, re.I):
+                    checks.append((cname, cbody)); continue
+                p = re.search(r"PRIMARY KEY\s*\(([^)]*)\)", cbody, re.I)
+                if p:
+                    pk = [c.strip() for c in p.group(1).split(",")]; continue
+                f = re.search(
+                    r"FOREIGN KEY\s*\(([^)]*)\)\s*REFERENCES (\w+)\s*\(([^)]*)\)",
+                    cbody, re.I)
+                if f:
+                    fks.append(([c.strip() for c in f.group(1).split(",")],
+                                f.group(2), [c.strip() for c in f.group(3).split(",")]))
+                    continue
+                u = re.search(r"\bUNIQUE\s*\(([^)]*)\)", cbody, re.I)
+                if u:
+                    uniq.append([c.strip() for c in u.group(1).split(",")])
+                continue
+            cm = re.match(r"^(\w+)\s+(.+)$", flat)
+            if not cm:
+                sys.exit(f"ERROR: cannot parse column in {name}: {flat}")
+            col, rest = cm.group(1), cm.group(2)
+            t = re.match(r"^([A-Za-z_]\w*(?:\s*\([^)]*\))?)", rest).group(1).strip()
+            tail = rest[len(t):]
+            nn = bool(re.search(r"\bNOT NULL\b", tail, re.I))
+            if re.search(r"\bPRIMARY KEY\b", tail, re.I):
+                pk = [col]; nn = True
+            if re.search(r"\bUNIQUE\b", tail, re.I):
+                uniq.append([col])
+            cols.append({"name": col, "type": t, "nn": nn,
+                         "udt": re.sub(r"\s*\(.*", "", t) in udts})
+        tables.append({"name": name, "cols": cols, "pk": pk, "fks": fks,
+                       "uniq": uniq, "checks": checks, "named": named})
 
-        tables[name] = {"columns": columns, "constraints": constraints, "indexes": []}
-
-    # Indexes, attached to the table they cover.
+    indexes = {}
     for m in re.finditer(
-        r"CREATE INDEX (\w+)\s+ON\s+(\w+)\s*\(([^)]*)\)([^;]*)", code, re.I
-    ):
-        index, table, cols, extra = m.group(1), m.group(2), m.group(3), m.group(4)
-        if table in tables:
-            tables[table]["indexes"].append(
-                {"name": index, "columns": normalize(cols), "partial": normalize(extra)}
-            )
+            r"CREATE (UNIQUE )?INDEX (\w+)\s+ON\s+(\w+)\s*\(([^)]*)\)([^;]*);", nc, re.I):
+        u, iname, tname, icols, tail = m.groups()
+        indexes.setdefault(tname, []).append(
+            {"name": iname, "cols": [c.strip().split()[0] for c in icols.split(",")],
+             "unique": bool(u)})
 
-    domains = [
-        {"name": n, "base": normalize(b), "check": normalize(c)}
-        for n, b, c in re.findall(
-            r"CREATE DOMAIN (\w+) AS ([\w()\d, ]+?)\s*CHECK\s*\((.*?)\);", code, re.S | re.I
-        )
-    ]
-    enums = [
-        {"name": n, "values": [v.strip().strip("'") for v in vals.split(",")]}
-        for n, vals in re.findall(
-            r"CREATE TYPE (\w+) AS ENUM\s*\((.*?)\);", code, re.S | re.I
-        )
-    ]
-
-    # Table and column comments, used as the description text.
     comments = {}
-    for m in re.finditer(
-        r"COMMENT ON (TABLE|COLUMN) ([\w.]+) IS\s*((?:'(?:[^']|'')*'\s*)+);", code, re.I
-    ):
-        pieces = re.findall(r"'((?:[^']|'')*)'", m.group(3))
-        comments[m.group(2)] = "".join(pieces).replace("''", "'")
-
-    return order, tables, domains, enums, comments
+    for m in re.finditer(r"COMMENT ON TABLE (\w+) IS\s*((?:'[^']*'\s*)+);", nc, re.S):
+        comments[m.group(1)] = " ".join(re.findall(r"'([^']*)'", m.group(2))).strip()
+    return tables, domains, dchecks, enums, indexes, comments
 
 
-def key_label(table, column, constraints, flags):
-    """Work out what kind of key a column is, for the Key column."""
-    labels = []
-    if re.search(r"PRIMARY\s+KEY", flags, re.I):
-        labels.append("PK")
-    for c in constraints:
-        body = c["body"]
-        pk = re.match(r"PRIMARY\s+KEY\s*\(([^)]*)\)", body, re.I)
-        if pk and column in [x.strip() for x in pk.group(1).split(",")]:
-            labels.append("PK")
-        fk = re.match(r"FOREIGN\s+KEY\s*\(([^)]*)\)\s*REFERENCES\s+(\w+)\s*\(([^)]*)\)", body, re.I)
-        if fk and column in [x.strip() for x in fk.group(1).split(",")]:
-            labels.append(f"FK → {fk.group(2)}.{fk.group(3).strip()}")
-        uq = re.match(r"UNIQUE\s*\(([^)]*)\)", body, re.I)
-        if uq and column in [x.strip() for x in uq.group(1).split(",")]:
-            labels.append("UQ")
-    if re.search(r"\bUNIQUE\b", flags, re.I):
-        labels.append("UQ")
-    # Preserve order, drop duplicates.
-    seen, unique = set(), []
-    for label in labels:
-        if label not in seen:
-            seen.add(label)
-            unique.append(label)
-    return ", ".join(unique)
+# ---------------------------------------------------------------------------
+# Captions. The sample dictionary gives every field a short plain-English
+# caption beside its name, which the column name alone does not supply.
+# They are written here rather than derived, because a derived caption just
+# restates the column name. The generator refuses to run if a column has no
+# caption, so a new column cannot slip through undocumented.
+# ---------------------------------------------------------------------------
+# Domain rules in English. The CHECK expressions themselves are regular
+# expressions, and a regular expression in a Word table is both unreadable and
+# a formatting hazard -- markdown reads '^' as superscript and '~' as
+# subscript, so pasting one in raw silently turns half of it into a floating
+# footnote. The exact expressions stay in sql/01_schema.sql, which is where a
+# reader who wants them should look.
+DOMAIN_RULES = {
+    "aa_sequence": "Amino-acid letters only, at least one",
+    "aa_core_9": "Exactly 9 amino-acid letters",
+    "pdb_id": "PDB identifier: a digit then three letters or digits",
+    "uniprot_accession": "UniProt accession format",
+    "pubmed_id": "Positive integer",
+    "rmsd_angstrom": "0 to 500 angstroms",
+    "resolution_angstrom": "Over 0.5 and up to 10.0 angstroms",
+}
 
+# Single-column CHECK constraints, in English, keyed by table.column.
+# A CHECK that mentions one column is a fact about that field and belongs in
+# its Notes cell. A CHECK spanning two or more columns has no single row to
+# live on and stays in sql/01_schema.sql. The generator sorts them out itself
+# and refuses to run if a single-column constraint has no entry here, so a new
+# one cannot be added to the schema and quietly left out of the dictionary.
+CHECK_NOTES = {
+    "binding_score.n_contacts": "Positive if given",
+    "binding_score.delta_g_kcal_mol": "Negative -- binding is favorable",
+    "binding_score.predicted_kd_m": "Positive if given",
+    "epitope.category": "One of: canonical, native_control, candidate",
+    "epitope.epitope_id": "Format: E, N or C then two digits",
+    "epitope.iedb_id": "Positive if given",
+    "epitope.extended_sequence": "9 to 40 letters long",
+    "epitope.range_start": "Greater than 0",
+    "epitope_publication.evidence_role":
+        "One of: first_description, supporting, structural, review, assay",
+    "grain.species": "Capitalized genus then lowercase species",
+    "grain.ncbi_taxon_id": "Positive",
+    "hla_allele.alpha_chain": "Format: DQA1*nn:nn",
+    "hla_allele.beta_chain": "Format: DQB1*nn:nn",
+    "hla_allele.mhc_class": "One of: I, II",
+    "model_run.disk_mb": "0 or more if given",
+    "model_run.n_templates": "Positive if given",
+    "model_run.wall_clock_s": "Positive if given",
+    "protein.seq_length": "Between 20 and 5000",
+    "protein_family.family_name": "Not blank",
+    "publication.doi": "Starts with 10. and a registrant code",
+    "publication.title": "Not blank",
+    "publication.pub_year": "Between 1950 and 2100 if given",
+    "rmsd_measurement.target_chain_set": "Letters and digits only",
+    "rmsd_measurement.n_core_ca": "9 at most -- the core is a 9-mer",
+    "structure.deposition_year": "Between 1975 and 2100 if given",
+    "structure_chain.chain_letter": "A single letter or digit",
+}
 
-def relationships(tables):
-    """Every foreign key as a relationship, with its cardinality.
+# Constraints that span two or more columns. These are facts about the table,
+# not about any one field, so they get a single "Table rules" row at the foot
+# of the table rather than a Constraints cell on a field.
+#
+# Only the three tables where the rule IS the design are listed. The other 13
+# have multi-column constraints too; they are housekeeping, and the complete
+# set is in sql/01_schema.sql, which is submitted alongside this document.
+TABLE_RULES = {
+    "epitope": [
+        "Core must appear inside the extended sequence",
+        "Range must match the sequence length, and end after start",
+        "A deamidated peptide must contain an E",
+        "A native control must be in native form",
+        "A core is required unless the peptide spans several epitopes",
+    ],
+    "structure_chain": [
+        "Only peptide chains carry an epitope",
+        "Stated length must match the sequence",
+    ],
+    "rmsd_measurement": [
+        "A measurement names a model or a crystal, never both",
+        "A model comparison carries a model label; a crystal comparison "
+        "carries a chain set",
+        "Nothing is compared with itself",
+        "Core atoms cannot outnumber peptide atoms",
+        "Each deviation and its atom count are present or absent together",
+    ],
+}
 
-    A foreign key is 1:N by default: many rows on the referencing side point at
-    one row on the referenced side. It is 1:1 instead when the referencing
-    column is itself unique. A table whose primary key is exactly two foreign
-    keys is a bridge, which means the two tables it joins are M:N.
-    """
-    rels = []
-    for name in tables:
-        table = tables[name]
-        pk_cols = []
-        fk_cols = {}
-        unique_cols = set()
+CAPTIONS = {
+    "publication": {
+        "pmid": "", "title": "Article title",
+        "first_author": "First author, surname first",
+        "journal": "Journal name", "pub_year": "Year published",
+        "doi": "Digital object identifier",
+        "is_paywalled": "True if the full text is not freely readable",
+    },
+    "protein_family": {
+        "family_id": "", "family_name": "Storage-protein family name",
+        "is_prolamin": "True if the family is a prolamin",
+        "description": "What the family is",
+    },
+    "grain": {
+        "grain_id": "", "common_name": "Everyday name of the grain",
+        "species": "Binomial species name",
+        "ncbi_taxon_id": "NCBI Taxonomy identifier",
+        "tribe_or_group": "Taxonomic tribe or informal group",
+        "family_id": "Storage-protein family of this grain",
+        "status": "Whether the grain is toxic in celiac disease",
+        "confidence": "How settled that toxicity call is",
+        "status_pmid": "Paper the toxicity call rests on",
+        "notes": "Free-text remarks",
+    },
+    "hla_allele": {
+        "allele_id": "", "allele_name": "HLA allele name",
+        "alpha_chain": "Alpha-chain gene and allele",
+        "beta_chain": "Beta-chain gene and allele",
+        "mhc_class": "MHC class, I or II", "notes": "Free-text remarks",
+    },
+    "software_tool": {
+        "tool_id": "", "tool_name": "Name of the program",
+        "tool_version": "Version used",
+        "role": "What the tool does in the pipeline",
+        "output_is_scorable": "False if the license forbids scoring its output",
+        "license_note": "License term that matters here",
+    },
+    "protein": {
+        "accession": "", "grain_id": "Grain this protein comes from",
+        "family_id": "Storage-protein family",
+        "entry_name": "UniProt entry name",
+        "protein_name": "Protein name as UniProt gives it",
+        "seq_length": "Length in amino acids",
+        "is_reviewed": "True for a reviewed (Swiss-Prot) entry",
+        "retrieved_on": "Date fetched from UniProt",
+    },
+    "epitope": {
+        "epitope_id": "", "canonical_name": "Published name of the epitope",
+        "source_accession": "Protein the peptide was taken from",
+        "core_9mer": "The 9-residue binding core",
+        "extended_sequence": "Core plus its flanking residues",
+        "spans_multiple_epitopes": "True if the sequence contains more than one epitope",
+        "range_start": "Start position in the source protein",
+        "range_end": "End position in the source protein",
+        "form": "Native or deamidated",
+        "category": "Role of the peptide in the panel",
+        "is_immunodominant": "True if reported as immunodominant",
+        "iedb_id": "Immune Epitope Database identifier",
+        "is_verified": "True once checked against the literature",
+        "notes": "Free-text remarks",
+    },
+    "epitope_restriction": {
+        "epitope_id": "", "allele_id": "",
+        "is_primary": "True for the allele the epitope is usually reported with",
+    },
+    "epitope_publication": {
+        "epitope_id": "", "pmid": "",
+        "evidence_role": "What this paper supplies for the epitope",
+    },
+    "structure": {
+        "pdb_id": "", "allele_id": "HLA allele in the structure",
+        "resolution_a": "Crystallographic resolution",
+        "has_tcr": "True if a T-cell receptor is bound",
+        "deposition_year": "Year deposited in the PDB",
+        "pmid": "Paper describing the structure",
+        "has_chain_breaks": "True if a chain has unmodeled gaps",
+        "notes": "Free-text remarks",
+    },
+    "structure_chain": {
+        "pdb_id": "", "chain_letter": "",
+        "role": "What the chain is, stored rather than inferred",
+        "epitope_id": "Epitope this chain is, for peptide chains",
+        "seq_length": "Length in amino acids",
+        "sequence": "Chain sequence",
+    },
+    "tool_template": {
+        "tool_id": "", "pdb_id": "",
+        "is_binary": "True if the template has no T-cell receptor",
+    },
+    "model_run": {
+        "run_id": "", "tool_id": "Program that produced the model",
+        "epitope_id": "Peptide modeled",
+        "template_pdb": "Template chosen for the model",
+        "condition_label": "Which withholding condition this run is",
+        "binary_only": "True if only receptor-only templates were allowed",
+        "n_templates": "Templates available to the run",
+        "wall_clock_s": "Run time in seconds",
+        "disk_mb": "Disk used, in megabytes",
+        "run_date": "Date the model was built",
+        "notes": "Free-text remarks",
+    },
+    "rmsd_measurement": {
+        "measurement_id": "", "run_id": "Model being compared, if a model",
+        "model_label": "Which model of the run",
+        "mobile_pdb": "Crystal being compared, if a crystal",
+        "mobile_chain_set": "Chains used from the mobile structure",
+        "target_pdb": "Structure compared against",
+        "target_chain_set": "Chains used from the target",
+        "n_mhc_ca": "Receptor alpha carbons superposed",
+        "mhc_fit_rmsd_a": "Receptor fit deviation",
+        "n_peptide_ca": "Peptide alpha carbons compared",
+        "peptide_rmsd_a": "Whole-peptide deviation",
+        "n_core_ca": "Core alpha carbons compared",
+        "core_rmsd_a": "Binding-core deviation, the headline number",
+        "shared_run_len": "Longest stretch of residues present in both",
+        "note": "Free-text remarks",
+    },
+    "binding_score": {
+        "score_id": "", "run_id": "Model that was scored",
+        "tool_id": "Program that did the scoring",
+        "delta_g_kcal_mol": "Predicted binding free energy",
+        "predicted_kd_m": "Predicted dissociation constant",
+        "n_contacts": "Interface residue contacts",
+        "scored_on": "Date scored", "notes": "Free-text remarks",
+    },
+    "verification_audit": {
+        "audit_id": "", "epitope_id": "Epitope whose status changed",
+        "old_verified": "Status before the change",
+        "new_verified": "Status after the change",
+        "evidence_pmid": "Paper the change rests on",
+        "changed_by": "Database user who made the change",
+        "changed_at": "When the change was made",
+        "reason": "Why the status changed",
+    },
+}
 
-        for col in table["columns"]:
-            if re.search(r"PRIMARY\s+KEY", col["flags"], re.I):
-                pk_cols = [col["name"]]
-            if re.search(r"\bUNIQUE\b", col["flags"], re.I):
-                unique_cols.add(col["name"])
-
-        for c in table["constraints"]:
-            body = c["body"]
-            pk = re.match(r"PRIMARY\s+KEY\s*\(([^)]*)\)", body, re.I)
-            if pk:
-                pk_cols = [x.strip() for x in pk.group(1).split(",")]
-            uq = re.match(r"UNIQUE\s*\(([^)]*)\)", body, re.I)
-            if uq:
-                cols = [x.strip() for x in uq.group(1).split(",")]
-                if len(cols) == 1:
-                    unique_cols.add(cols[0])
-            fk = re.match(
-                r"FOREIGN\s+KEY\s*\(([^)]*)\)\s*REFERENCES\s+(\w+)\s*\(([^)]*)\)", body, re.I
-            )
-            if fk:
-                local = [x.strip() for x in fk.group(1).split(",")]
-                fk_cols[tuple(local)] = (fk.group(2), fk.group(3).strip(), c["name"])
-
-        is_bridge = len(pk_cols) == 2 and all((c,) in fk_cols for c in pk_cols)
-
-        for local, (target, target_col, cname) in fk_cols.items():
-            if is_bridge and len(local) == 1 and local[0] in pk_cols:
-                other = [c for c in pk_cols if c != local[0]][0]
-                partner = fk_cols.get((other,), (None,))[0]
-                card = f"M:N with `{partner}`" if partner else "M:N"
-            elif len(local) == 1 and local[0] in unique_cols:
-                card = "1:1"
-            else:
-                card = "1:N"
-            optional = not any(
-                re.search(r"NOT\s+NULL", col["flags"], re.I)
-                for col in table["columns"]
-                if col["name"] == local[0]
-            )
-            rels.append(
-                {
-                    "child": name,
-                    "child_cols": ", ".join(local),
-                    "parent": target,
-                    "parent_col": target_col,
-                    "cardinality": card,
-                    "optional": optional,
-                    "constraint": cname,
-                }
-            )
-    return rels
+# Field Size holds what the sample's does: the length or precision, with the
+# base type beside it in Data Type. A domain keeps its own name as the data
+# type -- that is what the column is declared as -- and borrows its base
+# type's size.
+def split_type(decl, domains, enums):
+    base = re.sub(r"\s*\(.*", "", decl).strip()
+    if base in domains:
+        size = re.search(r"\(([^)]*)\)", domains[base])
+        return base, (size.group(1).replace(",", ", ") if size else "")
+    if base in enums:
+        return base, ""
+    size = re.search(r"\(([^)]*)\)", decl)
+    return base.upper(), (size.group(1).replace(",", ", ") if size else "")
 
 
 def main():
     if not SCHEMA.exists():
         sys.exit(f"ERROR: {SCHEMA} not found")
-
-    order, tables, domains, enums, comments = parse(SCHEMA.read_text(encoding="utf-8"))
-
+    tables, domains, dchecks, enums, indexes, comments = parse(
+        SCHEMA.read_text(encoding="utf-8"))
     if not tables:
-        sys.exit("ERROR: no CREATE TABLE statements found — is the schema file right?")
+        sys.exit("ERROR: no CREATE TABLE statements found")
 
-    # Fail loudly on the two things the rubric checks that are easy to break:
-    # a foreign key pointing at a table that does not exist, and an entity
-    # related to fewer than two others.
-    links = {n: set() for n in tables}
-    for name, table in tables.items():
-        for c in table["constraints"]:
-            m = re.search(r"REFERENCES\s+(\w+)", c["body"], re.I)
-            if not m:
-                continue
-            target = m.group(1)
-            if target not in tables:
-                sys.exit(f"ERROR: {name}.{c['name']} references unknown table '{target}'")
-            if target != name:
-                links[name].add(target)
-                links[target].add(name)
+    names = {t["name"] for t in tables}
+    links = {n: set() for n in names}
+    nfk = 0
+    for t in tables:
+        for cols, target, _ in t["fks"]:
+            nfk += 1
+            if target not in names:
+                sys.exit(f"ERROR: {t['name']} references unknown table '{target}'")
+            if target != t["name"]:
+                links[t["name"]].add(target); links[target].add(t["name"])
+    under = sorted(n for n, v in links.items() if len(v) < 2)
+    if under:
+        sys.exit("ERROR: entities related to fewer than two others: " + ", ".join(under))
 
-    underlinked = sorted(n for n, v in links.items() if len(v) < 2)
-    if underlinked:
-        sys.exit(
-            "ERROR: these entities are related to fewer than two others, which the\n"
-            "       assignment requires: " + ", ".join(underlinked)
-        )
+    # Every column needs a caption, or the dictionary has a blank cell in it.
+    gaps = []
+    for t in tables:
+        caps = CAPTIONS.get(t["name"])
+        if caps is None:
+            gaps.append(f"{t['name']} (whole table)")
+            continue
+        for c in t["cols"]:
+            if c["name"] not in caps:
+                gaps.append(f"{t['name']}.{c['name']}")
+        for extra in sorted(set(caps) - {c["name"] for c in t["cols"]}):
+            gaps.append(f"{t['name']}.{extra} (caption for a column that no "
+                        f"longer exists)")
+    if gaps:
+        sys.exit("ERROR: caption problems -- fix CAPTIONS in this script:\n  "
+                 + "\n  ".join(gaps))
 
-    total_columns = sum(len(t["columns"]) for t in tables.values())
-    total_constraints = sum(len(t["constraints"]) for t in tables.values())
-    total_indexes = sum(len(t["indexes"]) for t in tables.values())
-    foreign_keys = sum(
-        1
-        for t in tables.values()
-        for c in t["constraints"]
-        if re.search(r"FOREIGN\s+KEY", c["body"], re.I)
-    )
+    # Same rule as the captions: a domain with no English description would
+    # leave a blank cell, so refuse rather than ship one.
+    undescribed = sorted(set(domains) - set(DOMAIN_RULES))
+    if undescribed:
+        sys.exit("ERROR: no plain-English rule for domain(s): "
+                 + ", ".join(undescribed)
+                 + "\n       Add them to DOMAIN_RULES in this script.")
+    stale = sorted(set(DOMAIN_RULES) - set(domains))
+    if stale:
+        sys.exit("ERROR: DOMAIN_RULES describes domain(s) that no longer "
+                 "exist: " + ", ".join(stale))
 
-    out = []
-    w = out.append
+    # Work out which CHECK constraints name exactly one column; those are the
+    # ones a Notes cell can carry.
+    single = {}
+    for t in tables:
+        colnames = [c["name"] for c in t["cols"]]
+        for cname, body in t["checks"]:
+            used = [c for c in colnames if re.search(r"\b" + re.escape(c) + r"\b", body)]
+            if len(used) == 1:
+                single[f"{t['name']}.{used[0]}"] = cname
+    undocumented = sorted(set(single) - set(CHECK_NOTES))
+    if undocumented:
+        sys.exit("ERROR: single-column CHECK constraints with no English note:\n  "
+                 + "\n  ".join(f"{k}  ({single[k]})" for k in undocumented)
+                 + "\n       Add them to CHECK_NOTES in this script.")
+    stale_checks = sorted(set(CHECK_NOTES) - set(single))
+    if stale_checks:
+        sys.exit("ERROR: CHECK_NOTES describes constraints that no longer "
+                 "exist: " + ", ".join(stale_checks))
 
-    w("# Data Dictionary — Epitope Provenance Database (EPD)")
-    w("")
-    w("Prolamin Labs · CSCI 52 final project, deliverable 2 · S. Foster")
-    w("")
-    w("> **Generated file — do not edit by hand.**")
-    w("> Produced from `sql/01_schema.sql` by `make_data_dictionary.py`.")
-    w("> Change the schema and regenerate; edits made here are overwritten.")
-    w("")
-    w("## Summary")
-    w("")
-    w("| | Count | Rubric minimum |")
-    w("| --- | --- | --- |")
-    w(f"| Tables | {len(tables)} | 8 |")
-    w(f"| Columns (attributes) | {total_columns} | 40 |")
-    w(f"| Table-level constraints | {total_constraints} | — |")
-    w(f"| of which foreign keys | {foreign_keys} | — |")
-    w(f"| Indexes | {total_indexes} | — |")
-    w(f"| User-defined domains | {len(domains)} | — |")
-    w(f"| Enumerated types | {len(enums)} | — |")
-    w("")
+    ncols = sum(len(t["cols"]) for t in tables)
 
-    # --- user-defined types
-    w("## User-defined types")
+    W = []
+    w = W.append
+    w("# Data Dictionary")
     w("")
-    w("Domains are reusable column types that carry their own validation, so a")
-    w("rule is written once and applied everywhere that type is used.")
+    w("ImmunoLabs · Epitope Provenance Database · CSCI 52 · Sarah Foster")
     w("")
-    w("| Domain | Base type | Validation |")
-    w("| --- | --- | --- |")
-    for d in domains:
-        check = d["check"].replace("|", "\\|")
-        w(f"| `{d['name']}` | `{d['base']}` | `{check}` |")
+    w("> Generated from `sql/01_schema.sql` by `make_data_dictionary.py`. "
+      "Edits here are overwritten; change the schema instead.")
     w("")
-    w("Enumerated types are closed sets: a value outside the list is an error,")
-    w("not a new category.")
+    w(f"{len(tables)} tables · {ncols} fields · {nfk} foreign keys · "
+      f"{len(domains)} domains · {len(enums)} enumerated types")
     w("")
-    w("| Type | Permitted values |")
-    w("| --- | --- |")
-    for e in enums:
-        values = ", ".join(f"`{v}`" for v in e["values"])
-        w(f"| `{e['name']}` | {values} |")
+    w("**Key** — PK marks a primary key field, FK a foreign key field. "
+      "**Notes** holds structural facts; **Constraints** holds the rules a "
+      "value must satisfy. A rule spanning more than one field appears as a "
+      "*Table rules* row at the foot of that table.")
     w("")
 
-    # --- relationships and cardinality
-    rels = relationships(tables)
-    w("## Relationships")
-    w("")
-    w("One row per foreign key. Cardinality is read off the keys: a foreign key is")
-    w("1:N unless its column is unique (1:1), and a table whose primary key is two")
-    w("foreign keys is a bridge, making the pair it joins M:N. \"Optional\" means the")
-    w("referencing column is nullable, so a child may exist with no parent.")
-    w("")
-    w("| Child table | Column(s) | Parent table | Cardinality | Optional |")
-    w("| --- | --- | --- | --- | --- |")
-    for r in sorted(rels, key=lambda x: (x["child"], x["child_cols"])):
-        w(
-            f"| `{r['child']}` | `{r['child_cols']}` | `{r['parent']}.{r['parent_col']}` "
-            f"| {r['cardinality']} | {'yes' if r['optional'] else 'no'} |"
-        )
-    w("")
-    bridges = sorted({r["child"] for r in rels if r["cardinality"].startswith("M:N")})
-    if bridges:
-        w("**M:N bridge tables:** " + ", ".join(f"`{b}`" for b in bridges) + ".")
+    for t in tables:
+        caps = CAPTIONS[t["name"]]
+        fkmap = {}
+        for cols, target, tcols in t["fks"]:
+            for c in cols:
+                fkmap[c] = target
+        ucols = {c for u in t["uniq"] for c in u}
+
+        w(f"## {t['name']}")
         w("")
-    w(f"Every entity is related to at least two others; verified by "
-      f"`make_data_dictionary.py`, which refuses to generate otherwise.")
-    w("")
-
-    # --- per-table detail
-    w("## Tables")
-    w("")
-    for name in order:
-        table = tables[name]
-        w(f"### `{name}`")
+        w(f"{comments[t['name']]}")
         w("")
-        if name in comments:
-            w(comments[name])
-            w("")
+        w("| Key | Field Name | Caption | Data Type | Field Size | Notes "
+          "| Constraints |")
+        w("| --- | --- | --- | --- | --- | --- | --- |")
+        for c in t["cols"]:
+            key = []
+            if c["name"] in t["pk"]:
+                key.append("PK")
+            if c["name"] in fkmap:
+                key.append("FK")
+            dtype, size = split_type(c["type"], domains, enums)
 
-        w("| Column | Type | Null | Key | Default |")
-        w("| --- | --- | --- | --- | --- |")
-        for col in table["columns"]:
-            flags = col["flags"]
-            nullable = "no" if re.search(r"NOT\s+NULL", flags, re.I) else "yes"
-            if re.search(r"PRIMARY\s+KEY", flags, re.I):
-                nullable = "no"
-            key = key_label(name, col["name"], table["constraints"], flags)
-            default = ""
-            dm = re.search(r"DEFAULT\s+(.+?)(?:\s+(?:NOT\s+NULL|UNIQUE|PRIMARY)|$)", flags, re.I)
-            if dm:
-                default = f"`{dm.group(1).strip()}`"
-            if re.search(r"GENERATED\s+ALWAYS\s+AS\s+IDENTITY", flags, re.I):
-                default = "identity"
-                nullable = "no"
-            qualified = f"{name}.{col['name']}"
-            type_cell = f"`{col['type']}`"
-            w(f"| `{col['name']}` | {type_cell} | {nullable} | {key} | {default} |")
+            # Notes: what the field is structurally.
+            notes = []
+            if c["name"] in fkmap:
+                notes.append(f"FOREIGN KEY to {fkmap[c['name']]}")
+            if c["nn"] and c["name"] not in t["pk"]:
+                notes.append("NOT NULL")
+            if c["name"] in ucols and c["name"] not in t["pk"]:
+                notes.append("UNIQUE")
+
+            # Constraints: what a value has to satisfy.
+            rules = []
+            if dtype in enums:
+                rules.append("One of: " + ", ".join(enums[dtype]))
+            elif dtype in DOMAIN_RULES:
+                rules.append(DOMAIN_RULES[dtype])
+            chk = CHECK_NOTES.get(f"{t['name']}.{c['name']}")
+            if chk:
+                rules.append(chk)
+
+            w(f"| {', '.join(key)} | {c['name']} | {caps[c['name']]} | "
+              f"{dtype} | {size} | {'; '.join(notes)} | {' · '.join(rules)} |")
+
+        for rule_set in [TABLE_RULES.get(t["name"])]:
+            if rule_set:
+                w(f"|  |  | *Table rules* |  |  |  | "
+                  + " · ".join(rule_set) + " |")
         w("")
 
-        # Column-level notes from COMMENT ON COLUMN.
-        notes = [
-            (c["name"], comments[f"{name}.{c['name']}"])
-            for c in table["columns"]
-            if f"{name}.{c['name']}" in comments
-        ]
-        if notes:
-            for col_name, note in notes:
-                w(f"- **`{col_name}`** — {note}")
-            w("")
+    w("Constraints spanning more than one field are shown as *Table rules* "
+      "for the three tables where the rule is the design. The complete set, "
+      "with indexes and referential actions, is in `sql/01_schema.sql`.")
 
-        checks = [c for c in table["constraints"] if re.match(r"CHECK", c["body"], re.I)]
-        if checks:
-            w("**Constraints**")
-            w("")
-            w("| Name | Rule |")
-            w("| --- | --- |")
-            for c in checks:
-                body = c["body"].replace("|", "\\|")
-                w(f"| `{c['name']}` | `{body}` |")
-            w("")
-
-        if table["indexes"]:
-            w("**Indexes**: " + ", ".join(
-                f"`{i['name']}` on ({i['columns']})"
-                + (f" {i['partial']}" if i["partial"] else "")
-                for i in table["indexes"]
-            ))
-            w("")
-
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text("\n".join(out) + "\n", encoding="utf-8")
-
-    print(f"wrote {OUTPUT.relative_to(HERE)}")
-    print(
-        f"  {len(tables)} tables, {total_columns} columns, {total_constraints} constraints "
-        f"({foreign_keys} FKs), {total_indexes} indexes, "
-        f"{len(domains)} domains, {len(enums)} enums"
-    )
+    OUT.write_text("\n".join(W) + "\n", encoding="utf-8")
+    print(f"wrote {OUT.relative_to(HERE)}")
+    print(f"  {len(tables)} tables, {ncols} columns, {nfk} foreign keys, "
+          f"{len(domains)} domains, {len(enums)} enums")
 
 
 if __name__ == "__main__":

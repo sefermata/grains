@@ -1,0 +1,771 @@
+<title>Epitope Provenance Database</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500;600&display=swap">
+<style>
+/* One reading column; diagram and wide tables get their own scroll surfaces. */
+:root{
+  --bg:#faf8f3; --surface:#fffefb; --surface-2:#f2ece0;
+  --fg:#241f18; --fg-dim:#5e564a; --fg-faint:#8c8273;
+  --rule:#ddd4c4; --rule-soft:#ece5d9;
+  --accent:#8a5a14; --accent-soft:#f1e4cd;
+  --teal:#1f5f58; --teal-soft:#dcebe8;
+  --warn:#8a3a1e; --warn-soft:#f6e2d9;
+  --font-display:"IBM Plex Serif",Georgia,serif;
+  --font-body:"IBM Plex Sans",system-ui,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#16140f; --surface:#1f1c15; --surface-2:#282318;
+  --fg:#f0eade; --fg-dim:#b6ab98; --fg-faint:#887e6e;
+  --rule:#3a3429; --rule-soft:#2c271e;
+  --accent:#d9a64a; --accent-soft:#3a2d16;
+  --teal:#6fb3a8; --teal-soft:#16302c;
+  --warn:#d98a66; --warn-soft:#3a241b;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#16140f; --surface:#1f1c15; --surface-2:#282318;
+  --fg:#f0eade; --fg-dim:#b6ab98; --fg-faint:#887e6e;
+  --rule:#3a3429; --rule-soft:#2c271e;
+  --accent:#d9a64a; --accent-soft:#3a2d16;
+  --teal:#6fb3a8; --teal-soft:#16302c;
+  --warn:#d98a66; --warn-soft:#3a241b;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);
+  font-size:15px;line-height:1.6;margin:0}
+.wrap{max-width:1080px;margin:0 auto;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:40px 72px}
+h1,h2,h3{font-family:var(--font-display);text-wrap:balance;margin:0}
+h1{font-size:clamp(28px,5vw,40px);font-weight:600;letter-spacing:-.01em}
+h2{font-size:24px;font-weight:600;margin-block:56px 6px;padding-top:20px;
+  border-top:1px solid var(--rule)}
+h3{font-size:17px;font-weight:600}
+p{margin:10px 0;max-width:68ch;color:var(--fg-dim)}
+code,.mono{font-family:var(--font-mono);font-size:.92em}
+a{color:var(--accent)}
+.eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--fg-faint);font-weight:600;margin:0 0 10px}
+.lede{font-size:17px;color:var(--fg-dim);max-width:62ch;margin-top:12px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));
+  gap:1px;background:var(--rule);border:1px solid var(--rule);margin-top:28px}
+.stat{background:var(--surface);padding:14px 16px;min-width:0}
+.stat b{display:block;font-family:var(--font-mono);font-size:24px;font-weight:500;
+  color:var(--accent);font-variant-numeric:tabular-nums}
+.stat span{display:block;font-size:11px;color:var(--fg-faint);margin-top:2px;
+  letter-spacing:.04em}
+.stat em{font-style:normal;color:var(--teal);font-size:11px}
+.scroll{overflow-x:auto;border:1px solid var(--rule);background:var(--surface);
+  margin-top:16px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:7px 12px;border-bottom:1px solid var(--rule-soft);
+  vertical-align:top;white-space:nowrap}
+th{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--fg-faint);
+  font-weight:600;background:var(--surface-2);position:sticky;top:0}
+td.wrap-cell{white-space:normal;min-width:260px}
+tr:last-child td{border-bottom:0}
+.tag{font-family:var(--font-mono);font-size:10.5px;padding:1px 5px;border-radius:2px;
+  letter-spacing:.03em;white-space:nowrap}
+.pk{background:var(--accent-soft);color:var(--accent);font-weight:500}
+.fk{background:var(--teal-soft);color:var(--teal)}
+.uk{background:var(--surface-2);color:var(--fg-dim)}
+.null{color:var(--fg-faint)}
+.req{color:var(--warn)}
+.mermaid{background:var(--surface);padding:20px;min-width:900px}
+.diagram{overflow-x:auto;border:1px solid var(--rule);margin-top:18px}
+.note{background:var(--surface-2);border-left:3px solid var(--accent);
+  padding:12px 16px;margin-top:18px;font-size:13.5px;color:var(--fg-dim)}
+.note b{color:var(--fg)}
+.toc{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
+.toc a{font-family:var(--font-mono);font-size:12px;text-decoration:none;
+  padding:3px 8px;border:1px solid var(--rule);background:var(--surface);
+  color:var(--fg-dim)}
+.toc a:hover{border-color:var(--accent);color:var(--accent)}
+.tbl{margin-top:34px;scroll-margin-top:16px}
+.tbl-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.tbl-head h3{font-family:var(--font-mono);font-size:16px;color:var(--accent)}
+.tbl-head .meta{font-size:12px;color:var(--fg-faint)}
+.sub{font-size:11px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--fg-faint);font-weight:600;margin:14px 0 4px}
+ul.plain{margin:4px 0;padding-left:18px;font-size:13px;color:var(--fg-dim)}
+ul.plain li{margin:3px 0}
+ul.plain code{color:var(--fg)}
+footer{margin-top:64px;padding-top:18px;border-top:1px solid var(--rule);
+  font-size:12px;color:var(--fg-faint)}
+@media (max-width:560px){
+  th,td{padding:6px 9px;font-size:12.5px}
+  .stat b{font-size:20px}
+}
+</style>
+<div class="wrap">
+<p class="eyebrow">ImmunoLabs · CSCI 52 · Deliverable 2</p>
+<h1>Epitope Provenance Database</h1>
+<p class="lede">Entity-relationship diagram and data dictionary for the PostgreSQL schema that holds ImmunoLabs' grain-peptide dataset: which peptide came from which protein, under which citation, modeled against which template, with what accuracy.</p>
+<div class="stats">
+<div class="stat"><b>16</b><span>Tables <em>min 8</em></span></div>
+<div class="stat"><b>120</b><span>Attributes <em>min 40</em></span></div>
+<div class="stat"><b>25</b><span>Relationships</span></div>
+<div class="stat"><b>80</b><span>Constraints</span></div>
+<div class="stat"><b>30</b><span>Indexes</span></div>
+<div class="stat"><b>7</b><span>Domains</span></div>
+<div class="stat"><b>5</b><span>Enum types</span></div>
+</div>
+<h2>Entity-relationship diagram</h2>
+<p>Crow's foot at the <em>many</em> end. A single bar means exactly one; a bar with a circle means zero or one, which marks an <strong>optional</strong> relationship. 8 of the 25 are optional.</p>
+<div class="diagram"><pre class="mermaid">
+erDiagram
+  publication {
+    pubmed_id pmid PK
+    text title
+    varchar first_author
+    varchar journal
+    smallint pub_year
+    varchar doi
+    boolean is_paywalled
+  }
+  protein_family {
+    integer family_id PK
+    varchar family_name UK
+    boolean is_prolamin
+    text description
+  }
+  grain {
+    integer grain_id PK
+    varchar common_name UK
+    varchar species
+    integer ncbi_taxon_id UK
+    varchar tribe_or_group
+    integer family_id FK
+    celiac_status status
+    status_confidence confidence
+    integer status_pmid FK
+    text notes
+  }
+  hla_allele {
+    integer allele_id PK
+    varchar allele_name UK
+    varchar alpha_chain
+    varchar beta_chain
+    varchar mhc_class
+    text notes
+  }
+  software_tool {
+    integer tool_id PK
+    varchar tool_name
+    varchar tool_version
+    tool_role role
+    boolean output_is_scorable
+    text license_note
+  }
+  protein {
+    uniprot_accession accession PK
+    integer grain_id FK
+    integer family_id FK
+    varchar entry_name
+    text protein_name
+    integer seq_length
+    boolean is_reviewed
+    date retrieved_on
+  }
+  epitope {
+    varchar epitope_id PK
+    varchar canonical_name UK
+    uniprot_accession source_accession FK
+    aa_core_9 core_9mer
+    aa_sequence extended_sequence
+    boolean spans_multiple_epitopes
+    integer range_start
+    integer range_end
+    peptide_form form
+    varchar category
+    boolean is_immunodominant
+    integer iedb_id
+    boolean is_verified
+    text notes
+  }
+  epitope_restriction {
+    varchar epitope_id PK,FK
+    integer allele_id PK,FK
+    boolean is_primary
+  }
+  epitope_publication {
+    varchar epitope_id PK,FK
+    pubmed_id pmid PK,FK
+    varchar evidence_role
+  }
+  structure {
+    pdb_id pdb_id PK
+    integer allele_id FK
+    resolution_angstrom resolution_a
+    boolean has_tcr
+    smallint deposition_year
+    pubmed_id pmid FK
+    boolean has_chain_breaks
+    text notes
+  }
+  structure_chain {
+    pdb_id pdb_id PK,FK
+    char chain_letter PK
+    chain_role role
+    varchar epitope_id FK
+    integer seq_length
+    aa_sequence sequence
+  }
+  tool_template {
+    integer tool_id PK,FK
+    pdb_id pdb_id PK,FK
+    boolean is_binary
+  }
+  model_run {
+    integer run_id PK
+    integer tool_id FK
+    varchar epitope_id FK
+    pdb_id template_pdb FK
+    varchar condition_label
+    boolean binary_only
+    integer n_templates
+    numeric wall_clock_s
+    numeric disk_mb
+    date run_date
+    text notes
+  }
+  rmsd_measurement {
+    integer measurement_id PK
+    integer run_id FK
+    varchar model_label
+    pdb_id mobile_pdb FK
+    varchar mobile_chain_set
+    pdb_id target_pdb FK
+    varchar target_chain_set
+    integer n_mhc_ca
+    rmsd_angstrom mhc_fit_rmsd_a
+    integer n_peptide_ca
+    rmsd_angstrom peptide_rmsd_a
+    integer n_core_ca
+    rmsd_angstrom core_rmsd_a
+    integer shared_run_len
+    text note
+  }
+  binding_score {
+    integer score_id PK
+    integer run_id FK
+    integer tool_id FK
+    numeric delta_g_kcal_mol
+    numeric predicted_kd_m
+    integer n_contacts
+    date scored_on
+    text notes
+  }
+  verification_audit {
+    integer audit_id PK
+    varchar epitope_id FK
+    boolean old_verified
+    boolean new_verified
+    pubmed_id evidence_pmid FK
+    varchar changed_by
+    timestamptz changed_at
+    text reason
+  }
+  protein_family ||--o{ grain : &quot;family_id&quot;
+  publication |o--o{ grain : &quot;status_pmid&quot;
+  grain ||--o{ protein : &quot;grain_id&quot;
+  protein_family ||--o{ protein : &quot;family_id&quot;
+  protein ||--o{ epitope : &quot;source_accession&quot;
+  epitope ||--o{ epitope_restriction : &quot;epitope_id&quot;
+  hla_allele ||--o{ epitope_restriction : &quot;allele_id&quot;
+  epitope ||--o{ epitope_publication : &quot;epitope_id&quot;
+  publication ||--o{ epitope_publication : &quot;pmid&quot;
+  hla_allele |o--o{ structure : &quot;allele_id&quot;
+  publication |o--o{ structure : &quot;pmid&quot;
+  structure ||--o{ structure_chain : &quot;pdb_id&quot;
+  epitope |o--o{ structure_chain : &quot;epitope_id&quot;
+  software_tool ||--o{ tool_template : &quot;tool_id&quot;
+  structure ||--o{ tool_template : &quot;pdb_id&quot;
+  software_tool ||--o{ model_run : &quot;tool_id&quot;
+  epitope ||--o{ model_run : &quot;epitope_id&quot;
+  structure |o--o{ model_run : &quot;template_pdb&quot;
+  model_run |o--o{ rmsd_measurement : &quot;run_id&quot;
+  structure ||--o{ rmsd_measurement : &quot;target_pdb&quot;
+  structure |o--o{ rmsd_measurement : &quot;mobile_pdb&quot;
+  model_run ||--o{ binding_score : &quot;run_id&quot;
+  software_tool ||--o{ binding_score : &quot;tool_id&quot;
+  epitope ||--o{ verification_audit : &quot;epitope_id&quot;
+  publication |o--o{ verification_audit : &quot;evidence_pmid&quot;
+</pre></div>
+<div class="note"><b>Reading it.</b> The spine runs <code>protein_family → grain → protein → epitope → model_run → rmsd_measurement</code>: a family of storage proteins, carried by a grain, as a specific protein, containing an epitope, modeled by a run, producing accuracy measurements. The hubs are <code>epitope</code> and <code>structure</code>, with 6 and 6 relationships.</div>
+<h2>Relationships</h2>
+<p>One row per foreign key, derived from the keys rather than written by hand. A key is 1:N unless its column is unique; a table whose primary key is two foreign keys is a bridge, which makes the pair it joins M:N.</p>
+<div class="scroll"><table><thead><tr><th>Child</th><th>Column</th><th>Parent</th><th>Cardinality</th><th>Optional</th></tr></thead><tbody>
+<tr><td><code>binding_score</code></td><td><code>run_id</code></td><td><code>model_run.run_id</code></td><td>1:N</td><td>no</td></tr>
+<tr><td><code>binding_score</code></td><td><code>tool_id</code></td><td><code>software_tool.tool_id</code></td><td>1:N</td><td>no</td></tr>
+<tr><td><code>epitope</code></td><td><code>source_accession</code></td><td><code>protein.accession</code></td><td>1:N</td><td>no</td></tr>
+<tr><td><code>epitope_publication</code></td><td><code>epitope_id</code></td><td><code>epitope.epitope_id</code></td><td>M:N bridge</td><td>no</td></tr>
+<tr><td><code>epitope_publication</code></td><td><code>pmid</code></td><td><code>publication.pmid</code></td><td>M:N bridge</td><td>no</td></tr>
+<tr><td><code>epitope_restriction</code></td><td><code>allele_id</code></td><td><code>hla_allele.allele_id</code></td><td>M:N bridge</td><td>no</td></tr>
+<tr><td><code>epitope_restriction</code></td><td><code>epitope_id</code></td><td><code>epitope.epitope_id</code></td><td>M:N bridge</td><td>no</td></tr>
+<tr><td><code>grain</code></td><td><code>family_id</code></td><td><code>protein_family.family_id</code></td><td>1:N</td><td>no</td></tr>
+<tr><td><code>grain</code></td><td><code>status_pmid</code></td><td><code>publication.pmid</code></td><td>1:N</td><td><span class="null">yes</span></td></tr>
+<tr><td><code>model_run</code></td><td><code>epitope_id</code></td><td><code>epitope.epitope_id</code></td><td>1:N</td><td>no</td></tr>
+<tr><td><code>model_run</code></td><td><code>template_pdb</code></td><td><code>structure.pdb_id</code></td><td>1:N</td><td><span class="null">yes</span></td></tr>
+<tr><td><code>model_run</code></td><td><code>tool_id</code></td><td><code>software_tool.tool_id</code></td><td>1:N</td><td>no</td></tr>
+<tr><td><code>protein</code></td><td><code>family_id</code></td><td><code>protein_family.family_id</code></td><td>1:N</td><td>no</td></tr>
+<tr><td><code>protein</code></td><td><code>grain_id</code></td><td><code>grain.grain_id</code></td><td>1:N</td><td>no</td></tr>
+<tr><td><code>rmsd_measurement</code></td><td><code>mobile_pdb</code></td><td><code>structure.pdb_id</code></td><td>1:N</td><td><span class="null">yes</span></td></tr>
+<tr><td><code>rmsd_measurement</code></td><td><code>run_id</code></td><td><code>model_run.run_id</code></td><td>1:N</td><td><span class="null">yes</span></td></tr>
+<tr><td><code>rmsd_measurement</code></td><td><code>target_pdb</code></td><td><code>structure.pdb_id</code></td><td>1:N</td><td>no</td></tr>
+<tr><td><code>structure</code></td><td><code>allele_id</code></td><td><code>hla_allele.allele_id</code></td><td>1:N</td><td><span class="null">yes</span></td></tr>
+<tr><td><code>structure</code></td><td><code>pmid</code></td><td><code>publication.pmid</code></td><td>1:N</td><td><span class="null">yes</span></td></tr>
+<tr><td><code>structure_chain</code></td><td><code>epitope_id</code></td><td><code>epitope.epitope_id</code></td><td>1:N</td><td><span class="null">yes</span></td></tr>
+<tr><td><code>structure_chain</code></td><td><code>pdb_id</code></td><td><code>structure.pdb_id</code></td><td>1:N</td><td>no</td></tr>
+<tr><td><code>tool_template</code></td><td><code>pdb_id</code></td><td><code>structure.pdb_id</code></td><td>M:N bridge</td><td>no</td></tr>
+<tr><td><code>tool_template</code></td><td><code>tool_id</code></td><td><code>software_tool.tool_id</code></td><td>M:N bridge</td><td>no</td></tr>
+<tr><td><code>verification_audit</code></td><td><code>epitope_id</code></td><td><code>epitope.epitope_id</code></td><td>1:N</td><td>no</td></tr>
+<tr><td><code>verification_audit</code></td><td><code>evidence_pmid</code></td><td><code>publication.pmid</code></td><td>1:N</td><td><span class="null">yes</span></td></tr>
+</tbody></table></div>
+<p><strong>Bridge tables:</strong> <code>epitope_publication</code>, <code>epitope_restriction</code>, <code>tool_template</code>.</p>
+<h2>User-defined types</h2>
+<p>Domains are reusable column types that carry their own validation, so a rule is written once and applied everywhere that type is used.</p>
+<div class="scroll"><table><thead><tr><th>Domain</th><th>Base type</th><th>Validation</th></tr></thead><tbody>
+<tr><td><code>aa_sequence</code></td><td><code>text</code></td><td class="wrap-cell"><code>VALUE ~ &#x27;^[ACDEFGHIKLMNPQRSTVWY]+$&#x27;</code></td></tr>
+<tr><td><code>aa_core_9</code></td><td><code>text</code></td><td class="wrap-cell"><code>VALUE ~ &#x27;^[ACDEFGHIKLMNPQRSTVWY]{9}$&#x27;</code></td></tr>
+<tr><td><code>pdb_id</code></td><td><code>char(4)</code></td><td class="wrap-cell"><code>VALUE ~ &#x27;^[0-9][A-Za-z0-9]{3}$&#x27;</code></td></tr>
+<tr><td><code>uniprot_accession</code></td><td><code>varchar(10)</code></td><td class="wrap-cell"><code>VALUE ~ &#x27;^[OPQ][0-9][A-Z0-9]{3}[0-9]$|^[A-NR-Z][0-9]([A-Z][A-Z0-9]{2}[0-9]){1,2}$&#x27;</code></td></tr>
+<tr><td><code>pubmed_id</code></td><td><code>integer</code></td><td class="wrap-cell"><code>VALUE &gt; 0</code></td></tr>
+<tr><td><code>rmsd_angstrom</code></td><td><code>numeric(7,3)</code></td><td class="wrap-cell"><code>VALUE &gt;= 0 AND VALUE &lt;= 500</code></td></tr>
+<tr><td><code>resolution_angstrom</code></td><td><code>numeric(4,2)</code></td><td class="wrap-cell"><code>VALUE &gt; 0.5 AND VALUE &lt;= 10.0</code></td></tr>
+</tbody></table></div>
+<p>Enumerated types are closed sets: a value outside the list is an error, not a new category.</p>
+<div class="scroll"><table><thead><tr><th>Type</th><th>Permitted values</th></tr></thead><tbody>
+<tr><td><code>celiac_status</code></td><td class="wrap-cell"><code>toxic</code>, <code>safe</code>, <code>intermediate</code></td></tr>
+<tr><td><code>status_confidence</code></td><td class="wrap-cell"><code>established</code>, <code>probable</code>, <code>contested</code>, <code>uncertain</code></td></tr>
+<tr><td><code>peptide_form</code></td><td class="wrap-cell"><code>native</code>, <code>deamidated</code></td></tr>
+<tr><td><code>chain_role</code></td><td class="wrap-cell"><code>mhc_alpha</code>, <code>mhc_beta</code>, <code>peptide</code>, <code>tcr_alpha</code>, <code>tcr_beta</code>, <code>other</code></td></tr>
+<tr><td><code>tool_role</code></td><td class="wrap-cell"><code>structure_prediction</code>, <code>interface_scoring</code>, <code>sequence_prediction</code></td></tr>
+</tbody></table></div>
+<h2>Data dictionary</h2>
+<p>All 16 tables, 120 attributes. <span class="tag pk">PK</span> primary key, <span class="tag fk">FK</span> foreign key, <span class="tag uk">UK</span> unique.</p>
+<div class="toc">
+<a href="#t-publication">publication</a>
+<a href="#t-protein_family">protein_family</a>
+<a href="#t-grain">grain</a>
+<a href="#t-hla_allele">hla_allele</a>
+<a href="#t-software_tool">software_tool</a>
+<a href="#t-protein">protein</a>
+<a href="#t-epitope">epitope</a>
+<a href="#t-epitope_restriction">epitope_restriction</a>
+<a href="#t-epitope_publication">epitope_publication</a>
+<a href="#t-structure">structure</a>
+<a href="#t-structure_chain">structure_chain</a>
+<a href="#t-tool_template">tool_template</a>
+<a href="#t-model_run">model_run</a>
+<a href="#t-rmsd_measurement">rmsd_measurement</a>
+<a href="#t-binding_score">binding_score</a>
+<a href="#t-verification_audit">verification_audit</a>
+</div>
+<div class="tbl" id="t-publication">
+<div class="tbl-head">
+<h3>publication</h3>
+<span class="meta">7 columns · PK (pmid)</span>
+</div>
+<div class="scroll"><table><thead><tr><th>Column</th><th>Type</th><th>Null</th><th>Key</th><th>References</th></tr></thead><tbody>
+<tr><td><code>pmid</code></td><td><code>pubmed_id</code></td><td><span class="req">no</span></td><td><span class="tag pk">PK</span></td><td></td></tr>
+<tr><td><code>title</code></td><td><code>text</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>first_author</code></td><td><code>varchar(80)</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>journal</code></td><td><code>varchar(120)</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>pub_year</code></td><td><code>smallint</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>doi</code></td><td><code>varchar(100)</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>is_paywalled</code></td><td><code>boolean</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+</tbody></table></div>
+<p class="sub">Check constraints</p><ul class="plain">
+<li><code>pub_year_plausible</code> — <code>CHECK (pub_year IS NULL OR pub_year BETWEEN 1950 AND 2100)</code></li>
+<li><code>pub_title_not_blank</code> — <code>CHECK (btrim(title) &lt;&gt; &#x27;&#x27;)</code></li>
+<li><code>pub_doi_format</code> — <code>CHECK (doi IS NULL OR doi ~ &#x27;^10\.[0-9]{4,}/&#x27;)</code></li>
+</ul>
+<p class="sub">Indexes</p><ul class="plain">
+<li><code>publication_year_idx</code> — index on <code>(pub_year)</code></li>
+</ul>
+</div>
+<div class="tbl" id="t-protein_family">
+<div class="tbl-head">
+<h3>protein_family</h3>
+<span class="meta">4 columns · PK (family_id)</span>
+</div>
+<div class="scroll"><table><thead><tr><th>Column</th><th>Type</th><th>Null</th><th>Key</th><th>References</th></tr></thead><tbody>
+<tr><td><code>family_id</code></td><td><code>integer <em>identity</em></code></td><td><span class="req">no</span></td><td><span class="tag pk">PK</span></td><td></td></tr>
+<tr><td><code>family_name</code></td><td><code>varchar(60)</code></td><td><span class="req">no</span></td><td><span class="tag uk">UK</span></td><td></td></tr>
+<tr><td><code>is_prolamin</code></td><td><code>boolean</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>description</code></td><td><code>text</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+</tbody></table></div>
+<p class="sub">Check constraints</p><ul class="plain">
+<li><code>family_name_not_blank</code> — <code>CHECK (btrim(family_name) &lt;&gt; &#x27;&#x27;)</code></li>
+</ul>
+<p class="sub">Unique</p><ul class="plain">
+<li><code>(family_name)</code></li>
+</ul>
+</div>
+<div class="tbl" id="t-grain">
+<div class="tbl-head">
+<h3>grain</h3>
+<span class="meta">10 columns · PK (grain_id)</span>
+</div>
+<div class="scroll"><table><thead><tr><th>Column</th><th>Type</th><th>Null</th><th>Key</th><th>References</th></tr></thead><tbody>
+<tr><td><code>grain_id</code></td><td><code>integer <em>identity</em></code></td><td><span class="req">no</span></td><td><span class="tag pk">PK</span></td><td></td></tr>
+<tr><td><code>common_name</code></td><td><code>varchar(40)</code></td><td><span class="req">no</span></td><td><span class="tag uk">UK</span></td><td></td></tr>
+<tr><td><code>species</code></td><td><code>varchar(80)</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>ncbi_taxon_id</code></td><td><code>integer</code></td><td><span class="req">no</span></td><td><span class="tag uk">UK</span></td><td></td></tr>
+<tr><td><code>tribe_or_group</code></td><td><code>varchar(40)</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>family_id</code></td><td><code>integer</code></td><td><span class="req">no</span></td><td><span class="tag fk">FK</span></td><td><code>protein_family.family_id</code></td></tr>
+<tr><td><code>status</code></td><td><code>celiac_status</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>confidence</code></td><td><code>status_confidence</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>status_pmid</code></td><td><code>integer</code></td><td><span class="null">yes</span></td><td><span class="tag fk">FK</span></td><td><code>publication.pmid</code></td></tr>
+<tr><td><code>notes</code></td><td><code>text</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+</tbody></table></div>
+<p class="sub">Check constraints</p><ul class="plain">
+<li><code>grain_taxon_positive</code> — <code>CHECK (ncbi_taxon_id &gt; 0)</code></li>
+<li><code>grain_species_binomial</code> — <code>CHECK (species ~ &#x27;^[A-Z][a-z]+ [a-z]&#x27;)</code></li>
+<li><code>grain_uncertain_needs_notes</code> — <code>CHECK (confidence &lt;&gt; &#x27;uncertain&#x27; OR btrim(coalesce(notes, &#x27;&#x27;)) &lt;&gt; &#x27;&#x27;)</code></li>
+<li><code>grain_contested_needs_evidence</code> — <code>CHECK (confidence &lt;&gt; &#x27;contested&#x27; OR status_pmid IS NOT NULL)</code></li>
+</ul>
+<p class="sub">Unique</p><ul class="plain">
+<li><code>(common_name)</code></li>
+<li><code>(ncbi_taxon_id)</code></li>
+</ul>
+<p class="sub">Indexes</p><ul class="plain">
+<li><code>grain_status_idx</code> — index on <code>(status)</code></li>
+<li><code>grain_family_idx</code> — index on <code>(family_id)</code></li>
+<li><code>grain_status_pmid_idx</code> — index on <code>(status_pmid)</code> <em>where status_pmid IS NOT NULL</em></li>
+</ul>
+</div>
+<div class="tbl" id="t-hla_allele">
+<div class="tbl-head">
+<h3>hla_allele</h3>
+<span class="meta">6 columns · PK (allele_id)</span>
+</div>
+<div class="scroll"><table><thead><tr><th>Column</th><th>Type</th><th>Null</th><th>Key</th><th>References</th></tr></thead><tbody>
+<tr><td><code>allele_id</code></td><td><code>integer <em>identity</em></code></td><td><span class="req">no</span></td><td><span class="tag pk">PK</span></td><td></td></tr>
+<tr><td><code>allele_name</code></td><td><code>varchar(20)</code></td><td><span class="req">no</span></td><td><span class="tag uk">UK</span></td><td></td></tr>
+<tr><td><code>alpha_chain</code></td><td><code>varchar(20)</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>beta_chain</code></td><td><code>varchar(20)</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>mhc_class</code></td><td><code>varchar(3)</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>notes</code></td><td><code>text</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+</tbody></table></div>
+<p class="sub">Check constraints</p><ul class="plain">
+<li><code>allele_alpha_format</code> — <code>CHECK (alpha_chain ~ &#x27;^DQA1\*[0-9]{2}:[0-9]{2}$&#x27;)</code></li>
+<li><code>allele_beta_format</code> — <code>CHECK (beta_chain ~ &#x27;^DQB1\*[0-9]{2}:[0-9]{2}$&#x27;)</code></li>
+<li><code>allele_class_valid</code> — <code>CHECK (mhc_class IN (&#x27;I&#x27;, &#x27;II&#x27;))</code></li>
+<li><code>allele_chains_differ</code> — <code>CHECK (alpha_chain &lt;&gt; beta_chain)</code></li>
+</ul>
+<p class="sub">Unique</p><ul class="plain">
+<li><code>(allele_name)</code></li>
+</ul>
+</div>
+<div class="tbl" id="t-software_tool">
+<div class="tbl-head">
+<h3>software_tool</h3>
+<span class="meta">6 columns · PK (tool_id)</span>
+</div>
+<div class="scroll"><table><thead><tr><th>Column</th><th>Type</th><th>Null</th><th>Key</th><th>References</th></tr></thead><tbody>
+<tr><td><code>tool_id</code></td><td><code>integer <em>identity</em></code></td><td><span class="req">no</span></td><td><span class="tag pk">PK</span></td><td></td></tr>
+<tr><td><code>tool_name</code></td><td><code>varchar(60)</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>tool_version</code></td><td><code>varchar(30)</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>role</code></td><td><code>tool_role</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>output_is_scorable</code></td><td><code>boolean</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>license_note</code></td><td><code>text</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+</tbody></table></div>
+<p class="sub">Check constraints</p><ul class="plain">
+<li><code>tool_restriction_needs_reason</code> — <code>CHECK (output_is_scorable OR btrim(coalesce(license_note, &#x27;&#x27;)) &lt;&gt; &#x27;&#x27;)</code></li>
+</ul>
+<p class="sub">Unique</p><ul class="plain">
+<li><code>(tool_name, tool_version)</code></li>
+</ul>
+</div>
+<div class="tbl" id="t-protein">
+<div class="tbl-head">
+<h3>protein</h3>
+<span class="meta">8 columns · PK (accession)</span>
+</div>
+<div class="scroll"><table><thead><tr><th>Column</th><th>Type</th><th>Null</th><th>Key</th><th>References</th></tr></thead><tbody>
+<tr><td><code>accession</code></td><td><code>uniprot_accession</code></td><td><span class="req">no</span></td><td><span class="tag pk">PK</span></td><td></td></tr>
+<tr><td><code>grain_id</code></td><td><code>integer</code></td><td><span class="req">no</span></td><td><span class="tag fk">FK</span></td><td><code>grain.grain_id</code></td></tr>
+<tr><td><code>family_id</code></td><td><code>integer</code></td><td><span class="req">no</span></td><td><span class="tag fk">FK</span></td><td><code>protein_family.family_id</code></td></tr>
+<tr><td><code>entry_name</code></td><td><code>varchar(30)</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>protein_name</code></td><td><code>text</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>seq_length</code></td><td><code>integer</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>is_reviewed</code></td><td><code>boolean</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>retrieved_on</code></td><td><code>date</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+</tbody></table></div>
+<p class="sub">Check constraints</p><ul class="plain">
+<li><code>protein_length_plausible</code> — <code>CHECK (seq_length BETWEEN 20 AND 5000)</code></li>
+</ul>
+<p class="sub">Indexes</p><ul class="plain">
+<li><code>protein_grain_idx</code> — index on <code>(grain_id)</code></li>
+<li><code>protein_family_idx</code> — index on <code>(family_id)</code></li>
+<li><code>protein_reviewed_idx</code> — index on <code>(is_reviewed)</code> <em>where is_reviewed</em></li>
+</ul>
+</div>
+<div class="tbl" id="t-epitope">
+<div class="tbl-head">
+<h3>epitope</h3>
+<span class="meta">14 columns · PK (epitope_id)</span>
+</div>
+<div class="scroll"><table><thead><tr><th>Column</th><th>Type</th><th>Null</th><th>Key</th><th>References</th></tr></thead><tbody>
+<tr><td><code>epitope_id</code></td><td><code>varchar(4)</code></td><td><span class="req">no</span></td><td><span class="tag pk">PK</span></td><td></td></tr>
+<tr><td><code>canonical_name</code></td><td><code>varchar(40)</code></td><td><span class="req">no</span></td><td><span class="tag uk">UK</span></td><td></td></tr>
+<tr><td><code>source_accession</code></td><td><code>uniprot_accession</code></td><td><span class="req">no</span></td><td><span class="tag fk">FK</span></td><td><code>protein.accession</code></td></tr>
+<tr><td><code>core_9mer</code></td><td><code>aa_core_9</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>extended_sequence</code></td><td><code>aa_sequence</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>spans_multiple_epitopes</code></td><td><code>boolean</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>range_start</code></td><td><code>integer</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>range_end</code></td><td><code>integer</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>form</code></td><td><code>peptide_form</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>category</code></td><td><code>varchar(20)</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>is_immunodominant</code></td><td><code>boolean</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>iedb_id</code></td><td><code>integer</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>is_verified</code></td><td><code>boolean</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>notes</code></td><td><code>text</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+</tbody></table></div>
+<p class="sub">Check constraints</p><ul class="plain">
+<li><code>epitope_id_format</code> — <code>CHECK (epitope_id ~ &#x27;^[ENC][0-9]{2}$&#x27;)</code></li>
+<li><code>epitope_core_within_extended</code> — <code>CHECK (core_9mer IS NULL OR position(core_9mer IN extended_sequence) &gt; 0)</code></li>
+<li><code>epitope_core_required_unless_multi</code> — <code>CHECK (spans_multiple_epitopes OR core_9mer IS NOT NULL)</code></li>
+<li><code>epitope_range_ordered</code> — <code>CHECK (range_end &gt; range_start)</code></li>
+<li><code>epitope_range_positive</code> — <code>CHECK (range_start &gt; 0)</code></li>
+<li><code>epitope_range_matches_length</code> — <code>CHECK (range_end - range_start + 1 = length(extended_sequence))</code></li>
+<li><code>epitope_deamidated_has_glutamate</code> — <code>CHECK (form &lt;&gt; &#x27;deamidated&#x27; OR position(&#x27;E&#x27; IN extended_sequence) &gt; 0)</code></li>
+<li><code>epitope_iedb_positive</code> — <code>CHECK (iedb_id IS NULL OR iedb_id &gt; 0)</code></li>
+<li><code>epitope_category_valid</code> — <code>CHECK (category IN (&#x27;canonical&#x27;, &#x27;native_control&#x27;, &#x27;candidate&#x27;))</code></li>
+<li><code>epitope_native_control_is_native</code> — <code>CHECK (category &lt;&gt; &#x27;native_control&#x27; OR form = &#x27;native&#x27;)</code></li>
+<li><code>epitope_length_in_panel_range</code> — <code>CHECK (length(extended_sequence) BETWEEN 9 AND 40)</code></li>
+</ul>
+<p class="sub">Unique</p><ul class="plain">
+<li><code>(canonical_name)</code></li>
+</ul>
+<p class="sub">Indexes</p><ul class="plain">
+<li><code>epitope_form_idx</code> — index on <code>(form)</code></li>
+<li><code>epitope_core_idx</code> — index on <code>(core_9mer)</code></li>
+<li><code>epitope_verified_idx</code> — index on <code>(is_verified)</code></li>
+</ul>
+</div>
+<div class="tbl" id="t-epitope_restriction">
+<div class="tbl-head">
+<h3>epitope_restriction</h3>
+<span class="meta">3 columns · PK (epitope_id, allele_id)</span>
+</div>
+<div class="scroll"><table><thead><tr><th>Column</th><th>Type</th><th>Null</th><th>Key</th><th>References</th></tr></thead><tbody>
+<tr><td><code>epitope_id</code></td><td><code>varchar(4)</code></td><td><span class="req">no</span></td><td><span class="tag pk">PK</span> <span class="tag fk">FK</span></td><td><code>epitope.epitope_id</code></td></tr>
+<tr><td><code>allele_id</code></td><td><code>integer</code></td><td><span class="req">no</span></td><td><span class="tag pk">PK</span> <span class="tag fk">FK</span></td><td><code>hla_allele.allele_id</code></td></tr>
+<tr><td><code>is_primary</code></td><td><code>boolean</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+</tbody></table></div>
+<p class="sub">Indexes</p><ul class="plain">
+<li><code>er_allele_idx</code> — index on <code>(allele_id)</code></li>
+</ul>
+</div>
+<div class="tbl" id="t-epitope_publication">
+<div class="tbl-head">
+<h3>epitope_publication</h3>
+<span class="meta">3 columns · PK (epitope_id, pmid)</span>
+</div>
+<div class="scroll"><table><thead><tr><th>Column</th><th>Type</th><th>Null</th><th>Key</th><th>References</th></tr></thead><tbody>
+<tr><td><code>epitope_id</code></td><td><code>varchar(4)</code></td><td><span class="req">no</span></td><td><span class="tag pk">PK</span> <span class="tag fk">FK</span></td><td><code>epitope.epitope_id</code></td></tr>
+<tr><td><code>pmid</code></td><td><code>pubmed_id</code></td><td><span class="req">no</span></td><td><span class="tag pk">PK</span> <span class="tag fk">FK</span></td><td><code>publication.pmid</code></td></tr>
+<tr><td><code>evidence_role</code></td><td><code>varchar(30)</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+</tbody></table></div>
+<p class="sub">Check constraints</p><ul class="plain">
+<li><code>ep_role_valid</code> — <code>CHECK (evidence_role IN (&#x27;first_description&#x27;, &#x27;supporting&#x27;, &#x27;structural&#x27;, &#x27;review&#x27;, &#x27;assay&#x27;))</code></li>
+</ul>
+<p class="sub">Indexes</p><ul class="plain">
+<li><code>ep_pmid_idx</code> — index on <code>(pmid)</code></li>
+</ul>
+</div>
+<div class="tbl" id="t-structure">
+<div class="tbl-head">
+<h3>structure</h3>
+<span class="meta">8 columns · PK (pdb_id)</span>
+</div>
+<div class="scroll"><table><thead><tr><th>Column</th><th>Type</th><th>Null</th><th>Key</th><th>References</th></tr></thead><tbody>
+<tr><td><code>pdb_id</code></td><td><code>pdb_id</code></td><td><span class="req">no</span></td><td><span class="tag pk">PK</span></td><td></td></tr>
+<tr><td><code>allele_id</code></td><td><code>integer</code></td><td><span class="null">yes</span></td><td><span class="tag fk">FK</span></td><td><code>hla_allele.allele_id</code></td></tr>
+<tr><td><code>resolution_a</code></td><td><code>resolution_angstrom</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>has_tcr</code></td><td><code>boolean</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>deposition_year</code></td><td><code>smallint</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>pmid</code></td><td><code>pubmed_id</code></td><td><span class="null">yes</span></td><td><span class="tag fk">FK</span></td><td><code>publication.pmid</code></td></tr>
+<tr><td><code>has_chain_breaks</code></td><td><code>boolean</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>notes</code></td><td><code>text</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+</tbody></table></div>
+<p class="sub">Check constraints</p><ul class="plain">
+<li><code>structure_year_plausible</code> — <code>CHECK (deposition_year IS NULL OR deposition_year BETWEEN 1975 AND 2100)</code></li>
+</ul>
+<p class="sub">Indexes</p><ul class="plain">
+<li><code>structure_allele_idx</code> — index on <code>(allele_id)</code></li>
+<li><code>structure_tcr_idx</code> — index on <code>(has_tcr)</code></li>
+</ul>
+</div>
+<div class="tbl" id="t-structure_chain">
+<div class="tbl-head">
+<h3>structure_chain</h3>
+<span class="meta">6 columns · PK (pdb_id, chain_letter)</span>
+</div>
+<div class="scroll"><table><thead><tr><th>Column</th><th>Type</th><th>Null</th><th>Key</th><th>References</th></tr></thead><tbody>
+<tr><td><code>pdb_id</code></td><td><code>pdb_id</code></td><td><span class="req">no</span></td><td><span class="tag pk">PK</span> <span class="tag fk">FK</span></td><td><code>structure.pdb_id</code></td></tr>
+<tr><td><code>chain_letter</code></td><td><code>char(1)</code></td><td><span class="req">no</span></td><td><span class="tag pk">PK</span></td><td></td></tr>
+<tr><td><code>role</code></td><td><code>chain_role</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>epitope_id</code></td><td><code>varchar(4)</code></td><td><span class="null">yes</span></td><td><span class="tag fk">FK</span></td><td><code>epitope.epitope_id</code></td></tr>
+<tr><td><code>seq_length</code></td><td><code>integer</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>sequence</code></td><td><code>aa_sequence</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+</tbody></table></div>
+<p class="sub">Check constraints</p><ul class="plain">
+<li><code>sc_chain_letter_format</code> — <code>CHECK (chain_letter ~ &#x27;^[A-Za-z0-9]$&#x27;)</code></li>
+<li><code>sc_only_peptides_have_epitopes</code> — <code>CHECK (role = &#x27;peptide&#x27; OR epitope_id IS NULL)</code></li>
+<li><code>sc_length_agrees</code> — <code>CHECK (sequence IS NULL OR seq_length IS NULL OR seq_length = length(sequence))</code></li>
+</ul>
+<p class="sub">Indexes</p><ul class="plain">
+<li><code>sc_role_idx</code> — index on <code>(role)</code></li>
+<li><code>sc_epitope_idx</code> — index on <code>(epitope_id)</code></li>
+</ul>
+</div>
+<div class="tbl" id="t-tool_template">
+<div class="tbl-head">
+<h3>tool_template</h3>
+<span class="meta">3 columns · PK (tool_id, pdb_id)</span>
+</div>
+<div class="scroll"><table><thead><tr><th>Column</th><th>Type</th><th>Null</th><th>Key</th><th>References</th></tr></thead><tbody>
+<tr><td><code>tool_id</code></td><td><code>integer</code></td><td><span class="req">no</span></td><td><span class="tag pk">PK</span> <span class="tag fk">FK</span></td><td><code>software_tool.tool_id</code></td></tr>
+<tr><td><code>pdb_id</code></td><td><code>pdb_id</code></td><td><span class="req">no</span></td><td><span class="tag pk">PK</span> <span class="tag fk">FK</span></td><td><code>structure.pdb_id</code></td></tr>
+<tr><td><code>is_binary</code></td><td><code>boolean</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+</tbody></table></div>
+<p class="sub">Indexes</p><ul class="plain">
+<li><code>tt_pdb_idx</code> — index on <code>(pdb_id)</code></li>
+</ul>
+</div>
+<div class="tbl" id="t-model_run">
+<div class="tbl-head">
+<h3>model_run</h3>
+<span class="meta">11 columns · PK (run_id)</span>
+</div>
+<div class="scroll"><table><thead><tr><th>Column</th><th>Type</th><th>Null</th><th>Key</th><th>References</th></tr></thead><tbody>
+<tr><td><code>run_id</code></td><td><code>integer <em>identity</em></code></td><td><span class="req">no</span></td><td><span class="tag pk">PK</span></td><td></td></tr>
+<tr><td><code>tool_id</code></td><td><code>integer</code></td><td><span class="req">no</span></td><td><span class="tag fk">FK</span></td><td><code>software_tool.tool_id</code></td></tr>
+<tr><td><code>epitope_id</code></td><td><code>varchar(4)</code></td><td><span class="req">no</span></td><td><span class="tag fk">FK</span></td><td><code>epitope.epitope_id</code></td></tr>
+<tr><td><code>template_pdb</code></td><td><code>pdb_id</code></td><td><span class="null">yes</span></td><td><span class="tag fk">FK</span></td><td><code>structure.pdb_id</code></td></tr>
+<tr><td><code>condition_label</code></td><td><code>varchar(60)</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>binary_only</code></td><td><code>boolean</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>n_templates</code></td><td><code>integer</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>wall_clock_s</code></td><td><code>numeric(9,1)</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>disk_mb</code></td><td><code>numeric(9,2)</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>run_date</code></td><td><code>date</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>notes</code></td><td><code>text</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+</tbody></table></div>
+<p class="sub">Check constraints</p><ul class="plain">
+<li><code>mr_wall_clock_positive</code> — <code>CHECK (wall_clock_s IS NULL OR wall_clock_s &gt; 0)</code></li>
+<li><code>mr_disk_positive</code> — <code>CHECK (disk_mb IS NULL OR disk_mb &gt;= 0)</code></li>
+<li><code>mr_n_templates_positive</code> — <code>CHECK (n_templates IS NULL OR n_templates &gt; 0)</code></li>
+</ul>
+<p class="sub">Unique</p><ul class="plain">
+<li><code>(tool_id, epitope_id, condition_label)</code></li>
+</ul>
+<p class="sub">Indexes</p><ul class="plain">
+<li><code>mr_epitope_idx</code> — index on <code>(epitope_id)</code></li>
+<li><code>mr_tool_idx</code> — index on <code>(tool_id)</code></li>
+<li><code>mr_template_idx</code> — index on <code>(template_pdb)</code></li>
+</ul>
+</div>
+<div class="tbl" id="t-rmsd_measurement">
+<div class="tbl-head">
+<h3>rmsd_measurement</h3>
+<span class="meta">15 columns · PK (measurement_id)</span>
+</div>
+<div class="scroll"><table><thead><tr><th>Column</th><th>Type</th><th>Null</th><th>Key</th><th>References</th></tr></thead><tbody>
+<tr><td><code>measurement_id</code></td><td><code>integer <em>identity</em></code></td><td><span class="req">no</span></td><td><span class="tag pk">PK</span></td><td></td></tr>
+<tr><td><code>run_id</code></td><td><code>integer</code></td><td><span class="null">yes</span></td><td><span class="tag fk">FK</span></td><td><code>model_run.run_id</code></td></tr>
+<tr><td><code>model_label</code></td><td><code>varchar(20)</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>mobile_pdb</code></td><td><code>pdb_id</code></td><td><span class="null">yes</span></td><td><span class="tag fk">FK</span></td><td><code>structure.pdb_id</code></td></tr>
+<tr><td><code>mobile_chain_set</code></td><td><code>varchar(10)</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>target_pdb</code></td><td><code>pdb_id</code></td><td><span class="req">no</span></td><td><span class="tag fk">FK</span></td><td><code>structure.pdb_id</code></td></tr>
+<tr><td><code>target_chain_set</code></td><td><code>varchar(10)</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>n_mhc_ca</code></td><td><code>integer</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>mhc_fit_rmsd_a</code></td><td><code>rmsd_angstrom</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>n_peptide_ca</code></td><td><code>integer</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>peptide_rmsd_a</code></td><td><code>rmsd_angstrom</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>n_core_ca</code></td><td><code>integer</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>core_rmsd_a</code></td><td><code>rmsd_angstrom</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>shared_run_len</code></td><td><code>integer</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>note</code></td><td><code>text</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+</tbody></table></div>
+<p class="sub">Check constraints</p><ul class="plain">
+<li><code>rm_mobile_is_model_xor_crystal</code> — <code>CHECK ((run_id IS NOT NULL)::int + (mobile_pdb IS NOT NULL)::int = 1)</code></li>
+<li><code>rm_model_has_label</code> — <code>CHECK ((run_id IS NULL) = (model_label IS NULL))</code></li>
+<li><code>rm_crystal_has_chain_set</code> — <code>CHECK ((mobile_pdb IS NULL) = (mobile_chain_set IS NULL))</code></li>
+<li><code>rm_not_self_comparison</code> — <code>CHECK (mobile_pdb IS NULL OR mobile_pdb &lt;&gt; target_pdb OR mobile_chain_set IS DISTINCT FROM target_chain_set)</code></li>
+<li><code>rm_mhc_atoms_present</code> — <code>CHECK ((mhc_fit_rmsd_a IS NULL) = (n_mhc_ca IS NULL))</code></li>
+<li><code>rm_peptide_atoms_present</code> — <code>CHECK ((peptide_rmsd_a IS NULL) = (n_peptide_ca IS NULL))</code></li>
+<li><code>rm_core_atoms_present</code> — <code>CHECK ((core_rmsd_a IS NULL) = (n_core_ca IS NULL))</code></li>
+<li><code>rm_atom_counts_positive</code> — <code>CHECK (coalesce(n_mhc_ca, 1) &gt; 0 AND coalesce(n_peptide_ca, 1) &gt; 0 AND coalesce(n_core_ca, 1) &gt; 0)</code></li>
+<li><code>rm_core_at_most_nine</code> — <code>CHECK (n_core_ca IS NULL OR n_core_ca &lt;= 9)</code></li>
+<li><code>rm_core_within_peptide</code> — <code>CHECK (n_core_ca IS NULL OR n_peptide_ca IS NULL OR n_core_ca &lt;= n_peptide_ca)</code></li>
+<li><code>rm_chain_set_format</code> — <code>CHECK (target_chain_set IS NULL OR target_chain_set ~ &#x27;^[A-Za-z0-9]+$&#x27;)</code></li>
+</ul>
+<p class="sub">Indexes</p><ul class="plain">
+<li><code>rm_run_idx</code> — index on <code>(run_id)</code></li>
+<li><code>rm_target_idx</code> — index on <code>(target_pdb)</code></li>
+<li><code>rm_core_idx</code> — index on <code>(core_rmsd_a)</code></li>
+<li><code>rm_mobile_idx</code> — index on <code>(mobile_pdb)</code></li>
+<li><code>rm_unique_model_comparison</code> — unique index on <code>(run_id, model_label, target_pdb, target_chain_set)</code> <em>where run_id IS NOT NULL</em></li>
+<li><code>rm_unique_crystal_comparison</code> — unique index on <code>(mobile_pdb, mobile_chain_set, target_pdb, target_chain_set)</code> <em>where mobile_pdb IS NOT NULL</em></li>
+</ul>
+</div>
+<div class="tbl" id="t-binding_score">
+<div class="tbl-head">
+<h3>binding_score</h3>
+<span class="meta">8 columns · PK (score_id)</span>
+</div>
+<div class="scroll"><table><thead><tr><th>Column</th><th>Type</th><th>Null</th><th>Key</th><th>References</th></tr></thead><tbody>
+<tr><td><code>score_id</code></td><td><code>integer <em>identity</em></code></td><td><span class="req">no</span></td><td><span class="tag pk">PK</span></td><td></td></tr>
+<tr><td><code>run_id</code></td><td><code>integer</code></td><td><span class="req">no</span></td><td><span class="tag fk">FK</span></td><td><code>model_run.run_id</code></td></tr>
+<tr><td><code>tool_id</code></td><td><code>integer</code></td><td><span class="req">no</span></td><td><span class="tag fk">FK</span></td><td><code>software_tool.tool_id</code></td></tr>
+<tr><td><code>delta_g_kcal_mol</code></td><td><code>numeric(7,3)</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>predicted_kd_m</code></td><td><code>numeric(20,15)</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>n_contacts</code></td><td><code>integer</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>scored_on</code></td><td><code>date</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>notes</code></td><td><code>text</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+</tbody></table></div>
+<p class="sub">Check constraints</p><ul class="plain">
+<li><code>bs_delta_g_negative</code> — <code>CHECK (delta_g_kcal_mol IS NULL OR delta_g_kcal_mol &lt; 0)</code></li>
+<li><code>bs_kd_positive</code> — <code>CHECK (predicted_kd_m IS NULL OR predicted_kd_m &gt; 0)</code></li>
+<li><code>bs_contacts_positive</code> — <code>CHECK (n_contacts IS NULL OR n_contacts &gt; 0)</code></li>
+</ul>
+<p class="sub">Unique</p><ul class="plain">
+<li><code>(run_id, tool_id)</code></li>
+</ul>
+<p class="sub">Indexes</p><ul class="plain">
+<li><code>bs_run_idx</code> — index on <code>(run_id)</code></li>
+<li><code>bs_tool_idx</code> — index on <code>(tool_id)</code></li>
+</ul>
+</div>
+<div class="tbl" id="t-verification_audit">
+<div class="tbl-head">
+<h3>verification_audit</h3>
+<span class="meta">8 columns · PK (audit_id)</span>
+</div>
+<div class="scroll"><table><thead><tr><th>Column</th><th>Type</th><th>Null</th><th>Key</th><th>References</th></tr></thead><tbody>
+<tr><td><code>audit_id</code></td><td><code>integer <em>identity</em></code></td><td><span class="req">no</span></td><td><span class="tag pk">PK</span></td><td></td></tr>
+<tr><td><code>epitope_id</code></td><td><code>varchar(4)</code></td><td><span class="req">no</span></td><td><span class="tag fk">FK</span></td><td><code>epitope.epitope_id</code></td></tr>
+<tr><td><code>old_verified</code></td><td><code>boolean</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+<tr><td><code>new_verified</code></td><td><code>boolean</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>evidence_pmid</code></td><td><code>pubmed_id</code></td><td><span class="null">yes</span></td><td><span class="tag fk">FK</span></td><td><code>publication.pmid</code></td></tr>
+<tr><td><code>changed_by</code></td><td><code>varchar(64)</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>changed_at</code></td><td><code>timestamptz</code></td><td><span class="req">no</span></td><td></td><td></td></tr>
+<tr><td><code>reason</code></td><td><code>text</code></td><td><span class="null">yes</span></td><td></td><td></td></tr>
+</tbody></table></div>
+<p class="sub">Check constraints</p><ul class="plain">
+<li><code>va_actually_changed</code> — <code>CHECK (old_verified IS NULL OR old_verified &lt;&gt; new_verified)</code></li>
+</ul>
+<p class="sub">Indexes</p><ul class="plain">
+<li><code>va_epitope_idx</code> — index on <code>(epitope_id)</code></li>
+<li><code>va_changed_idx</code> — index on <code>(changed_at)</code></li>
+</ul>
+</div>
+<footer>Generated from <code>sql/01_schema.sql</code> by <code>make_erd_page.py</code>. Regenerate rather than editing: a hand-maintained diagram disagrees with the database the first time a column moves. · ImmunoLabs · Sarah Foster</footer>
+</div>

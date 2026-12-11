@@ -1,6 +1,6 @@
--- Contributors: S. Foster (sole author, all sections)
+-- Contributors: Sarah Foster (sole author, all sections)
 --
--- Prolamin Labs -- Epitope Provenance Database (EPD)
+-- ImmunoLabs -- Epitope Provenance Database (EPD)
 -- CSCI 52 final project, deliverable 2 (Database Design)
 --
 -- 01_schema.sql -- Data Definition Language: types, tables, keys, constraints,
@@ -98,11 +98,35 @@ CREATE TYPE chain_role AS ENUM (
 -- where -- see the output_is_scorable column on software_tool.
 CREATE TYPE tool_role AS ENUM (
     'structure_prediction', 'interface_scoring', 'sequence_prediction');
-
-
 -- ---------------------------------------------------------------------------
 -- 2. Reference entities
 -- ---------------------------------------------------------------------------
+
+-- Published literature. Separate table because FAILURE CLASS 1 was five wrong
+-- PubMed identifiers, one of which was cited by every epitope row. Each
+-- resolved to a real paper, just not the right one -- so the citation lived in
+-- 17 places and was wrong in all of them at once. Here it lives in one row,
+-- and a foreign key makes citing a paper that is not on file impossible.
+CREATE TABLE publication (
+    pmid           pubmed_id   PRIMARY KEY,
+    title          text        NOT NULL,
+    first_author   varchar(80) NOT NULL,
+    journal        varchar(120),
+    pub_year       smallint,
+    doi            varchar(100),
+    is_paywalled   boolean     NOT NULL DEFAULT false,
+
+    CONSTRAINT pub_year_plausible
+        CHECK (pub_year IS NULL OR pub_year BETWEEN 1950 AND 2100),
+    CONSTRAINT pub_title_not_blank CHECK (btrim(title) <> ''),
+    CONSTRAINT pub_doi_format CHECK (doi IS NULL OR doi ~ '^10\.[0-9]{4,}/')
+);
+
+CREATE INDEX publication_year_idx ON publication (pub_year);
+
+COMMENT ON TABLE publication IS
+    'Source papers. One row per paper, cited by foreign key from everywhere else.';
+
 
 -- Seed storage protein families. Prolamins are the alcohol-soluble family that
 -- gluten belongs to; globulins and albumins are the families that dominate in
@@ -133,10 +157,25 @@ CREATE TABLE grain (
     family_id         integer      NOT NULL,
     status            celiac_status     NOT NULL,
     confidence        status_confidence NOT NULL,
+    -- The paper the toxicity call rests on. An enum value on its own is an
+    -- assertion with no author and no evidence -- 'established' says someone
+    -- is confident without saying who, or why. The citations exist already;
+    -- in the source file they sit in prose inside notes, where nothing can
+    -- query them and nothing checks they name a real paper.
+    -- Nullable because the safe grains are established by the absence of
+    -- reported reactivity, which no single paper asserts. See the
+    -- grain_contested_needs_evidence constraint below.
+    status_pmid       integer,
     notes             text,
 
     CONSTRAINT grain_family_fk FOREIGN KEY (family_id)
         REFERENCES protein_family (family_id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+
+    -- ON DELETE RESTRICT: deleting a paper a toxicity call rests on would
+    -- silently strip the evidence from the claim and leave the claim behind.
+    CONSTRAINT grain_status_pmid_fk FOREIGN KEY (status_pmid)
+        REFERENCES publication (pmid)
         ON UPDATE CASCADE ON DELETE RESTRICT,
 
     -- NCBI taxonomy identifiers are positive integers.
@@ -148,11 +187,22 @@ CREATE TABLE grain (
     -- An uncertain toxicity call must say why. Guards against a bare
     -- 'uncertain' with no explanation, which is not usable evidence.
     CONSTRAINT grain_uncertain_needs_notes
-        CHECK (confidence <> 'uncertain' OR btrim(coalesce(notes, '')) <> '')
+        CHECK (confidence <> 'uncertain' OR btrim(coalesce(notes, '')) <> ''),
+
+    -- A disputed call is the one case where prose is not enough: if the
+    -- literature disagrees, the row has to name a paper. Oat is the only
+    -- 'contested' row in the panel, and it is the row most likely to be
+    -- questioned by a reader, so it is the row that must carry its source.
+    CONSTRAINT grain_contested_needs_evidence
+        CHECK (confidence <> 'contested' OR status_pmid IS NOT NULL)
 );
 
 CREATE INDEX grain_status_idx  ON grain (status);
 CREATE INDEX grain_family_idx  ON grain (family_id);
+-- Partial: most grains have no single paper behind their status, so the index
+-- only covers the rows that do.
+CREATE INDEX grain_status_pmid_idx ON grain (status_pmid)
+    WHERE status_pmid IS NOT NULL;
 
 COMMENT ON TABLE grain IS
     'Cereal and pseudocereal species in the panel, with celiac toxicity status.';
@@ -182,30 +232,6 @@ COMMENT ON TABLE hla_allele IS
     'MHC class II receptors. DQ2.5 and DQ8 are the two the panel targets.';
 
 
--- Published literature. Separate table because FAILURE CLASS 1 was five wrong
--- PubMed identifiers, one of which was cited by every epitope row. Each
--- resolved to a real paper, just not the right one -- so the citation lived in
--- 17 places and was wrong in all of them at once. Here it lives in one row,
--- and a foreign key makes citing a paper that is not on file impossible.
-CREATE TABLE publication (
-    pmid           pubmed_id   PRIMARY KEY,
-    title          text        NOT NULL,
-    first_author   varchar(80) NOT NULL,
-    journal        varchar(120),
-    pub_year       smallint,
-    doi            varchar(100),
-    is_paywalled   boolean     NOT NULL DEFAULT false,
-
-    CONSTRAINT pub_year_plausible
-        CHECK (pub_year IS NULL OR pub_year BETWEEN 1950 AND 2100),
-    CONSTRAINT pub_title_not_blank CHECK (btrim(title) <> ''),
-    CONSTRAINT pub_doi_format CHECK (doi IS NULL OR doi ~ '^10\.[0-9]{4,}/')
-);
-
-CREATE INDEX publication_year_idx ON publication (pub_year);
-
-COMMENT ON TABLE publication IS
-    'Source papers. One row per paper, cited by foreign key from everywhere else.';
 
 
 -- Software used to predict or score structures.
@@ -231,6 +257,9 @@ CREATE TABLE software_tool (
     CONSTRAINT tool_restriction_needs_reason
         CHECK (output_is_scorable OR btrim(coalesce(license_note, '')) <> '')
 );
+
+COMMENT ON TABLE software_tool IS
+    'Prediction and scoring programs, with the licensing flag that governs use.';
 
 COMMENT ON COLUMN software_tool.output_is_scorable IS
     'False where the license forbids feeding this tool''s output to a binding predictor.';
@@ -279,7 +308,14 @@ CREATE TABLE epitope (
     epitope_id         varchar(4)  PRIMARY KEY,
     canonical_name     varchar(40) NOT NULL UNIQUE,
     source_accession   uniprot_accession NOT NULL,
-    grain_id           integer     NOT NULL,
+    -- There is deliberately no grain_id here. The source file carries a
+    -- source_grain column, but the grain is already determined by the
+    -- accession: epitope -> protein -> grain. Storing it again would be a
+    -- transitive dependency (THIRD normal form) and would let the two
+    -- disagree. The file's own copy proves the point -- it says 'wheat' for
+    -- 12 rows, which matches neither 'bread wheat' nor 'durum wheat'; all 12
+    -- resolve to bread wheat through their accession. Reach the grain with a
+    -- join, or through the v_epitope_provenance view in 03_programmability.
     -- Nullable: a long context peptide spans several overlapping epitopes and
     -- so has no single core. See spans_multiple_epitopes below.
     core_9mer          aa_core_9,
@@ -288,7 +324,28 @@ CREATE TABLE epitope (
     range_start        integer     NOT NULL,
     range_end          integer     NOT NULL,
     form               peptide_form NOT NULL,
-    category           varchar(30) NOT NULL,
+    -- What this peptide is FOR in the panel, and nothing else.
+    --
+    -- The source file's values were 'toxic_canonical', 'toxic_context',
+    -- 'native_pair' and 'intermediate_oat' -- each packing two facts into one
+    -- token. The toxicity half ('toxic', 'intermediate') is already in
+    -- grain.status, reachable through the accession, and the grain half
+    -- ('oat') is already the grain. Keeping both copies lets them contradict
+    -- each other, and the copy here is the one no constraint can check.
+    -- So the toxicity is dropped and only the panel role is stored:
+    --   canonical      -- a characterized epitope, the thing being tested
+    --   native_control -- the undeamidated partner of a canonical row
+    --   candidate      -- proposed but not established; the oat rows
+    --
+    -- There is no 'context' value, though the source file has one. Being a
+    -- long multi-core peptide is an independent fact, already carried by
+    -- spans_multiple_epitopes -- and C02 is BOTH a 33-mer context peptide
+    -- and a native control, so a single column cannot hold both without
+    -- repeating the original mistake one level down. Two orthogonal facts,
+    -- two columns: C01 is ('canonical', spans=true), C02 is
+    -- ('native_control', spans=true).
+    -- Mapped at load time by make_data_sql.py; the file is not edited.
+    category           varchar(20) NOT NULL,
     is_immunodominant  boolean     NOT NULL DEFAULT false,
     iedb_id            integer,
     is_verified        boolean     NOT NULL DEFAULT false,
@@ -298,9 +355,6 @@ CREATE TABLE epitope (
 
     CONSTRAINT epitope_protein_fk FOREIGN KEY (source_accession)
         REFERENCES protein (accession) ON UPDATE CASCADE ON DELETE RESTRICT,
-
-    CONSTRAINT epitope_grain_fk FOREIGN KEY (grain_id)
-        REFERENCES grain (grain_id) ON UPDATE CASCADE ON DELETE RESTRICT,
 
     -- FAILURE CLASS 3: five rows carried flanking residues matching no real
     -- gene. Their nine-residue cores were correct, so nothing downstream
@@ -334,10 +388,18 @@ CREATE TABLE epitope (
     -- IEDB accession numbers are positive.
     CONSTRAINT epitope_iedb_positive CHECK (iedb_id IS NULL OR iedb_id > 0),
 
-    -- The four categories actually present in the panel. A closed set: a new
-    -- value is a schema decision, not a data entry.
+    -- The three panel roles. A closed set: a new value is a schema decision,
+    -- not a data entry.
     CONSTRAINT epitope_category_valid CHECK (category IN
-        ('toxic_canonical', 'toxic_context', 'native_pair', 'intermediate_oat')),
+        ('canonical', 'native_control', 'candidate')),
+
+    -- A native control is exactly an undeamidated row, so the definition is
+    -- stated once here rather than left to the loader to get right.
+    -- Deliberately not asserted in the other direction: the panel's canonical
+    -- rows all happen to be deamidated, but a canonical epitope that needs no
+    -- deamidation is a real possibility and the schema should not forbid it.
+    CONSTRAINT epitope_native_control_is_native
+        CHECK (category <> 'native_control' OR form = 'native'),
 
     -- Panel peptide lengths run 12-18 residues. Length is a known confound for
     -- raw interface scores, so a row outside this band needs to be deliberate.
@@ -345,7 +407,6 @@ CREATE TABLE epitope (
         CHECK (length(extended_sequence) BETWEEN 9 AND 40)
 );
 
-CREATE INDEX epitope_grain_idx    ON epitope (grain_id);
 CREATE INDEX epitope_form_idx     ON epitope (form);
 CREATE INDEX epitope_core_idx     ON epitope (core_9mer);
 CREATE INDEX epitope_verified_idx ON epitope (is_verified);
@@ -414,8 +475,13 @@ COMMENT ON TABLE epitope_publication IS
 -- Experimentally determined crystal structures from the Protein Data Bank.
 CREATE TABLE structure (
     pdb_id             pdb_id  PRIMARY KEY,
-    allele_id          integer NOT NULL,
-    resolution_a       resolution_angstrom NOT NULL,
+    -- Nullable because the table holds two kinds of row. Seven structures were
+    -- curated by hand, with resolution and allele checked against the PDB.
+    -- Two more (6MFF, 6MFG) are here only because a modeling run chose them as
+    -- its template, so model_run.template_pdb needs something to point at;
+    -- nothing about them was verified. A null here means "not curated".
+    allele_id          integer,
+    resolution_a       resolution_angstrom,
     has_tcr            boolean NOT NULL,
     deposition_year    smallint,
     pmid               pubmed_id,
@@ -430,6 +496,9 @@ CREATE TABLE structure (
     CONSTRAINT structure_year_plausible
         CHECK (deposition_year IS NULL OR deposition_year BETWEEN 1975 AND 2100)
 );
+
+COMMENT ON TABLE structure IS
+    'Deposited crystal structures used as modeling templates and references.';
 
 CREATE INDEX structure_allele_idx ON structure (allele_id);
 CREATE INDEX structure_tcr_idx    ON structure (has_tcr);
@@ -479,6 +548,24 @@ CREATE TABLE structure_chain (
     CONSTRAINT sc_length_agrees
         CHECK (sequence IS NULL OR seq_length IS NULL
                OR seq_length = length(sequence))
+
+    -- NOT ENFORCED HERE -- see sc_core_within_crystal_peptide in
+    -- 03_programmability.sql.
+    --
+    -- This column holds the peptide as it appears in the crystal, which is
+    -- NOT the same string as epitope.extended_sequence and must not be
+    -- confused with it. Checked across all 7 target structures: none of the
+    -- seven match their epitope's extended_sequence, and they should not --
+    -- the crystallographers soaked in whatever peptide they chose. 1S9V's is
+    -- shorter at both ends; 2NNA's is longer; 4OZF's opens with an alanine
+    -- that is in no gliadin gene.
+    --
+    -- What IS true of all seven, and is therefore the real relationship, is
+    -- that the epitope's 9-residue core occurs inside the crystal peptide.
+    -- That cannot be a CHECK constraint: a CHECK may only read columns of
+    -- its own row, and the core lives in epitope. Cross-table rules need a
+    -- trigger, so it is deferred to 03_programmability.sql rather than
+    -- written here in a form PostgreSQL would reject.
 );
 
 CREATE INDEX sc_role_idx    ON structure_chain (role);
@@ -514,8 +601,8 @@ CREATE TABLE tool_template (
 CREATE INDEX tt_pdb_idx ON tool_template (pdb_id);
 
 COMMENT ON TABLE tool_template IS
-    'M:N. Which structures a prediction tool holds as templates -- needed to '
-    'detect circular validation.';
+    'Which structures a prediction tool holds as templates. Needed to detect '
+    'circular validation.';
 
 
 -- ---------------------------------------------------------------------------
@@ -558,6 +645,9 @@ CREATE TABLE model_run (
     CONSTRAINT mr_unique_run UNIQUE (tool_id, epitope_id, condition_label)
 );
 
+COMMENT ON TABLE model_run IS
+    'One structure-prediction job: tool, peptide, template and conditions.';
+
 CREATE INDEX mr_epitope_idx  ON model_run (epitope_id);
 CREATE INDEX mr_tool_idx     ON model_run (tool_id);
 CREATE INDEX mr_template_idx ON model_run (template_pdb);
@@ -570,7 +660,30 @@ COMMENT ON COLUMN model_run.condition_label IS
 -- Structural agreement between a model and a reference structure. ~180 rows.
 CREATE TABLE rmsd_measurement (
     measurement_id   integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    run_id           integer NOT NULL,
+
+    -- THE MOBILE SIDE: the thing being measured. It is either a model
+    -- produced by a run, or a second crystal. Exactly one, never both --
+    -- see rm_mobile_is_model_xor_crystal.
+    --
+    -- A run emits many models (PANDORA builds 20 loop models per condition;
+    -- the AlphaFold job returned 5), so run_id alone does not identify what
+    -- was measured. model_label carries the model's own name --
+    -- 'BL00010001', 'AF_model_0'. Without it the unique constraint below
+    -- collapses all 20 models of a condition onto one key and rejects 19 of
+    -- them; counted against the real files, 168 of 184 rows.
+    run_id           integer,
+    model_label      varchar(20),
+
+    -- The crystal-versus-crystal form. These four rows are the yardstick --
+    -- the 0.24 A within-crystal floor and the 1.16 A cross-deposition
+    -- ceiling that every model is judged against -- and no model exists
+    -- anywhere in them. Forcing a run_id would have meant inventing
+    -- model_run rows for runs that never happened, inside a schema whose
+    -- subject is provenance.
+    mobile_pdb       pdb_id,
+    mobile_chain_set varchar(10),
+
+    -- THE TARGET SIDE: always a deposited crystal.
     target_pdb       pdb_id  NOT NULL,
     target_chain_set varchar(10),
     n_mhc_ca         integer,
@@ -586,6 +699,28 @@ CREATE TABLE rmsd_measurement (
         REFERENCES model_run (run_id) ON UPDATE CASCADE ON DELETE CASCADE,
     CONSTRAINT rm_target_fk FOREIGN KEY (target_pdb)
         REFERENCES structure (pdb_id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT rm_mobile_fk FOREIGN KEY (mobile_pdb)
+        REFERENCES structure (pdb_id) ON UPDATE CASCADE ON DELETE RESTRICT,
+
+    -- Exactly one mobile form. An "exclusive arc": the row points at a model
+    -- or at a crystal, never both and never neither. Without this the
+    -- nullable columns would allow a measurement of nothing.
+    CONSTRAINT rm_mobile_is_model_xor_crystal
+        CHECK ((run_id IS NOT NULL)::int + (mobile_pdb IS NOT NULL)::int = 1),
+
+    -- Each form must be complete in itself.
+    CONSTRAINT rm_model_has_label
+        CHECK ((run_id IS NULL) = (model_label IS NULL)),
+    CONSTRAINT rm_crystal_has_chain_set
+        CHECK ((mobile_pdb IS NULL) = (mobile_chain_set IS NULL)),
+
+    -- A structure is not compared against itself on the same chains. The
+    -- 1S9V ABC-versus-DEF baseline is two different copies in one crystal,
+    -- which is a real measurement; ABC against ABC is a mistake.
+    CONSTRAINT rm_not_self_comparison
+        CHECK (mobile_pdb IS NULL
+               OR mobile_pdb <> target_pdb
+               OR mobile_chain_set IS DISTINCT FROM target_chain_set),
 
     -- An RMSD over n atoms is meaningless without n, and a comparison over
     -- zero atoms is not a comparison.
@@ -607,14 +742,33 @@ CREATE TABLE rmsd_measurement (
         CHECK (n_core_ca IS NULL OR n_peptide_ca IS NULL
                OR n_core_ca <= n_peptide_ca),
 
-    -- One measurement per model-target-chainset triple.
-    CONSTRAINT rm_unique_comparison
-        UNIQUE (run_id, target_pdb, target_chain_set)
+    -- Uniqueness is NOT declared here. A table constraint would have to cover
+    -- both mobile forms at once, and in SQL two NULLs are never equal -- so
+    -- UNIQUE (run_id, model_label, mobile_pdb, ...) would silently permit
+    -- duplicate crystal rows, where run_id and model_label are both null.
+    -- Two partial unique indexes below state the two rules separately.
+
+    -- The 'comparison' column in the source CSVs is not stored. It is exactly
+    -- mobile || ' -> ' || target in all 184 rows, verified, so it is derived
+    -- data: a value that can disagree with the columns it restates.
+    CONSTRAINT rm_chain_set_format
+        CHECK (target_chain_set IS NULL OR target_chain_set ~ '^[A-Za-z0-9]+$')
 );
 
 CREATE INDEX rm_run_idx    ON rmsd_measurement (run_id);
 CREATE INDEX rm_target_idx ON rmsd_measurement (target_pdb);
 CREATE INDEX rm_core_idx   ON rmsd_measurement (core_rmsd_a);
+CREATE INDEX rm_mobile_idx ON rmsd_measurement (mobile_pdb);
+
+-- One measurement per model, per target chain set.
+CREATE UNIQUE INDEX rm_unique_model_comparison
+    ON rmsd_measurement (run_id, model_label, target_pdb, target_chain_set)
+    WHERE run_id IS NOT NULL;
+
+-- One measurement per ordered pair of crystal chain sets.
+CREATE UNIQUE INDEX rm_unique_crystal_comparison
+    ON rmsd_measurement (mobile_pdb, mobile_chain_set, target_pdb, target_chain_set)
+    WHERE mobile_pdb IS NOT NULL;
 
 COMMENT ON TABLE rmsd_measurement IS
     'Model-versus-reference agreement in angstroms. Lower is closer.';

@@ -42,7 +42,20 @@ BINOMIAL_RE = re.compile(r"^[A-Z][a-z]+ [a-z]")
 
 CELIAC_STATUS = {"toxic", "safe", "intermediate"}
 STATUS_CONFIDENCE = {"established", "probable", "contested", "uncertain"}
-EPITOPE_CATEGORY = {"toxic_canonical", "toxic_context", "native_pair", "intermediate_oat"}
+# The source file's categories, and what each becomes in the database. The
+# file's tokens pack two facts together -- a toxicity and a role -- and the
+# toxicity half is already reachable through the accession, so only the role
+# survives. 'toxic_context' maps to 'canonical' rather than to a category of
+# its own: being a long multi-core peptide is an independent fact carried by
+# epitope.spans_multiple_epitopes, because C02 is both a context peptide and
+# a native control and one column cannot hold both.
+CATEGORY_MAP = {
+    "toxic_canonical": "canonical",
+    "toxic_context": "canonical",
+    "native_pair": "native_control",
+    "intermediate_oat": "candidate",
+}
+EPITOPE_CATEGORY = set(CATEGORY_MAP)
 PEPTIDE_FORM = {"native", "deamidated"}
 
 failures = []
@@ -117,6 +130,20 @@ def check_grains():
         if r["status_confidence"] == "uncertain" and not r["notes"].strip()
     ]
     check("grains with uncertain status carry notes", not missing_notes, f"{missing_notes}")
+
+    # grain_contested_needs_evidence. The CSV has no status_pmid column -- the
+    # citations are in prose inside notes -- so this check reports what the
+    # loader will have to supply rather than passing or failing on the file.
+    contested = [r["common_name"] for r in rows if r["status_confidence"] == "contested"]
+    pmids_in_notes = {
+        r["common_name"]: re.findall(r"\b\d{7,8}\b", r["notes"]) for r in rows
+    }
+    unsourced = [n for n in contested if not pmids_in_notes.get(n)]
+    check(
+        f"every contested grain has a PMID available for status_pmid ({contested})",
+        not unsourced,
+        f"no PMID found in notes for: {unsourced} -- status_pmid must be supplied by hand",
+    )
     return rows
 
 
@@ -168,6 +195,39 @@ def check_epitopes(protein_rows):
 
     bad_category = sorted({r["category"] for r in rows} - EPITOPE_CATEGORY)
     check("epitope.category is an allowed value", not bad_category, f"{bad_category}")
+
+    # epitope_native_control_is_native: a row mapping to 'native_control' must
+    # carry form 'native'.
+    wrong_form = [
+        r["epitope_id"]
+        for r in rows
+        if CATEGORY_MAP.get(r["category"]) == "native_control" and r["form"] != "native"
+    ]
+    check("rows mapping to native_control carry form 'native'", not wrong_form, f"{wrong_form}")
+
+    # The source grain column does not survive the load: 'wheat' matches no row
+    # in grains.csv, and the grain is already determined by the accession.
+    # This check proves the column is redundant rather than merely broken -- if
+    # an accession ever resolved to a grain contradicting source_grain, the
+    # column would be carrying information and dropping it would lose something.
+    index_rows = read(PROCESSED / "proteome_index.csv")
+    grain_of = {r["accession"]: r["common_name"] for r in index_rows}
+    contradictions = []
+    for r in rows:
+        stated = r["source_grain"].strip()
+        derived = grain_of.get(r["uniprot_accession"])
+        if derived is None:
+            continue
+        # 'wheat' is a less specific name for either wheat species, not a
+        # different claim; anything else must match exactly.
+        if stated == derived or (stated == "wheat" and derived.endswith("wheat")):
+            continue
+        contradictions.append(f"{r['epitope_id']}: file says {stated!r}, accession says {derived!r}")
+    check(
+        "source_grain never contradicts the grain derived from the accession",
+        not contradictions,
+        "\n        ".join(contradictions),
+    )
 
     # The constraint most likely to bite: the stated residue range has to
     # describe the sequence stored beside it.
