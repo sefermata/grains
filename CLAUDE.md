@@ -71,12 +71,14 @@ piece by **2026-12-31**: CP3 → **12-07**, CP4 → **12-17**, CP5 (complete dra
 the finishing-touches window becomes **undated** (2027, before any application) rather than
 revision scheduled across Christmas for an application that isn't happening.
 
-**The constraint that actually shapes it is CSCI 52, not this project.** Hard graded deadlines
-**11-16** and **11-30**, no late submission — November belongs to project (3). So "end of 2026"
-is a **~4.5-week December window**; plan against 4.5 weeks, not eight. The one research task
-worth taking out of November is `build_controls.py`, because it unblocks the panel modeling run,
-which is one to four hours of *unattended* compute the machine can do while attention is
-elsewhere. Treat **12-01** as this project's real restart date.
+**The constraint that actually shapes it is CSCI 52, not this project.** Hard graded deadlines,
+no late submission — November *and the first third of December* belong to project (3). The
+final deadlines were **extended on 2026-11-30**: demo **12-09 7:00 pm**, report and solution
+**12-11**. So the December window for this project is **~3 weeks, not 4.5** — 12-12 to 12-31 —
+and the 12-31 target now has no slack at all. The one research task worth taking out of that
+CSCI 52 stretch is `build_controls.py`, because it unblocks the panel modeling run, which is
+one to four hours of *unattended* compute the machine can do while attention is elsewhere.
+Treat **12-12** as this project's real restart date.
 
 **Risk being managed by the 12-31 target:** not a missed application — drift. A complete draft
 can be re-aimed at any cycle; a project stalled mid-Checkpoint-3 goes stale and costs re-learning.
@@ -173,7 +175,7 @@ Part 3's simulation makes the `datascience` run take ~11 s, which is expected.
 ## 3. Database project — `csci52-project/`
 
 CSCI 52 (PostgreSQL class) final project, **solo**. Migrates the research project's curated
-CSVs into a normalized PostgreSQL schema — *Prolamin Labs: Epitope Provenance Database*.
+CSVs into a normalized PostgreSQL schema — *ImmunoLabs: Epitope Provenance Database*.
 
 The framing: the research data is provenance-critical and lives in flat files, so the four
 classes of silent error already found by hand audit (wrong PMIDs, E09's form/sequence
@@ -189,7 +191,7 @@ read-only — it is not a new source of truth for it.** `data/reference/*.csv` s
   design.** Kept for reference; don't edit it expecting the submission to change, and don't
   rebuild the `.docx` from it.
 - `SCOPE_NOTES.md` — working notes; the long first draft. Holds the advanced-features list
-  (for the 11/30 solution) and the normalization write-up (for the 11/16 design doc) that
+  (for the 12/11 solution) and the normalization write-up (for the design doc) that
   were cut from the proposal for length. Not authoritative either.
 - `rebuild.sh` — builds Word files from markdown for *later* deliverables (`REPORT.md`,
   not yet written). **`PROPOSAL.md` is deliberately not in its source list**; adding it
@@ -201,9 +203,12 @@ read-only — it is not a new source of truth for it.** `data/reference/*.csv` s
 
 **Assignment contradicts itself on report length:** the Overview says "at least 5 pages,
 double-spaced", the Final Report section says "maximum 5-page". Ask the instructor before
-11/30.
+12/11 — the demo on 12/09 is a natural chance to ask in person.
 
-**Schema: 16 tables, 116 columns, 72 constraints (24 FKs), 7 domains, 5 enums, 27 indexes.**
+**Schema: 16 tables, 120 columns, 97 constraints (25 FKs), 7 domains, 5 enums, 30 indexes.**
+(Counted from the DDL 2026-12-11. The old 116/72/24/27 predated the two schema fixes the
+data exposed and had been repeated into README.txt; 97 is PK + UNIQUE + FK + CHECK, with the
+66 NOT NULLs and 7 domain CHECKs counted separately.)
 Rubric minimums are 8 tables / 40 attributes / every entity linked to ≥2 others — all cleared,
 and the link count is checked mechanically, not by eye. `sql/01_schema.sql`.
 
@@ -231,29 +236,83 @@ Two project rules worth carrying into the schema: the AlphaFold-ToS constraint t
 `modeling.assert_scorable()` enforces in code becomes a **trigger** on `binding_score`, and
 `verified` status changes get an **audit table**.
 
-**Remaining deliverables:** Database Design (ERD + data dictionary + 3NF + DDL), extended
-**11/16 → 11/22**; Final Solution + Demo + Report **11/30**. No late submissions — a minute
-past 11:55 pm is zero.
+**Remaining deliverables.** Database Design (ERD + data dictionary + 3NF + DDL) was extended
+**11/16 → 11/22**. The three final ones were then **extended again on 2026-11-30**:
+
+| Deliverable | Was | Now |
+| --- | --- | --- |
+| Demo | 11/30 | **Wednesday 12/09, 7:00 pm** |
+| Final Report | 11/30 | **Friday 12/11** |
+| Final Solution | 11/30 | **Friday 12/11** |
+
+No late submissions — a minute past the cutoff is zero. The demo is a fixed wall-clock
+appointment, not a midnight deadline, so **12-09 is the real date to build toward**: the
+solution has to be demonstrable two days before it is due.
 
 **PostgreSQL runs on a school server**, not this Mac — there is no `psql`, server, Docker or
-pgAdmin locally, so **nothing in `sql/` has ever been executed.** `01_schema.sql` passes only
+pgAdmin locally. **01 through 04 have now been run on the server** (2026-12-11), so the
+long-standing "never executed" caveat is retired. Locally, `01_schema.sql` passes only
 an offline structural check (balanced parens/quotes, terminated statements, every FK naming a
 real table, connectivity counts); that is not the same as running. Run it on the server first
-and see what it rejects. Two unknowns that change the SQL, both still unanswered:
-`SELECT version();` (schema targets PG 12+) and whether the account can `CREATE ROLE` —
-shared servers often forbid it, and the 11/30 security marks need roles and grants.
+and see what it rejects.
 
-**State (2026-11-15):** proposal submitted and accepted. `sql/01_schema.sql` written, untested.
-Still to build for 11/22: data dictionary (generate from the DDL so it cannot drift),
-normalization write-up (seed material is in `SCOPE_NOTES.md`), ERD last once keys are settled.
+**Server probed 2026-11-29 (`sql/00_probe.sql`), and the answers are in.** The server is
+**PostgreSQL 16.15** (Ubuntu, aarch64) — well past the PG 12 the schema targets. Account
+`youruser`, own database `youruser`, default schema `public`. Not superuser;
+`rolcreatedb = f`. `CREATE SCHEMA` and creating objects in `public` are both allowed.
+Verified working: `CREATE SCHEMA`, `CREATE DOMAIN`, `CREATE TYPE ... AS ENUM`,
+`GENERATED ALWAYS AS IDENTITY`, PL/pgSQL, `CREATE TRIGGER ... EXECUTE FUNCTION`.
+
+**The one refusal: `CREATE ROLE` — `rolcreaterole = f`.** "Only roles with the CREATEROLE
+attribute may create roles."
+
+**This is not a graded problem, and an earlier version of this file said it was.** Checked
+against the assignment PDF 2026-11-29: the word "role" appears nowhere in it. The rubric
+asks for *"SQL scripts (DDL, DML, DCL)"* (25 pts) and *"Security and administration (based
+on Ch. 6)"* (**5 pts** of the 100-point solution — about 0.45% of the course grade). DCL
+is `GRANT`/`REVOKE`, which this account can do. `CREATE ROLE` is server administration,
+not DCL. **The three-roles plan came from our own proposal, not the assignment**, and was
+then repeated here as if it were a requirement — same failure mode as the "8 structures"
+and "180 measurements" numbers.
+
+So `04_security.sql` demonstrates DCL against `PUBLIC` and the existing login role:
+`GRANT`/`REVOKE` (including column-level), `ALTER DEFAULT PRIVILEGES`, views as the read
+surface with base tables revoked, and `SECURITY DEFINER` functions for privilege
+separation — a verification change goes through a function that also writes the audit row,
+rather than through `UPDATE` rights on `epitope`. The `CREATE ROLE` statements are still
+written, wrapped in a `DO` block that traps `insufficient_privilege` and reports, so the
+file shows the syntax without aborting on a server that forbids it.
+
+**psql runs ON the school server, not on this Mac (no local psql).** So `\i`, `\copy` and
+`COPY FROM` all read the *server's* filesystem — a local path fails with "No such file or
+directory". `scp` the `sql/` directory over first, or paste file contents in. This is the
+same client/server split that made `COPY FROM` unusable and forced inline `INSERT`s.
+
+**State (2026-12-11, submission day):** proposal, design doc and demo all delivered. The
+solution is built and running on the server: `run.sh` plus `sql/01`–`05`, README.txt, data
+dictionary, normalization write-up and ERD. 1,915 rows load.
+
+Today: **report and solution due 12-11, 11:55 pm.** `REPORT.md` → `REPORT.docx` is a complete
+draft awaiting the user's edit and four screenshots; it runs ~1,570 words, which is long
+against the 5-page limit, and the assignment's at-least-5 / at-most-5 contradiction is still
+unresolved. The user zips and submits.
+
+Two fixes made today, both worth remembering. `v_grain_coverage` never selected
+`grain.confidence`, so `run.sh` option 8 failed with "column confidence does not exist" — the
+first thing to ask the view for that column. Fixed in the view, not the query, because
+`04_security.sql` makes views the read surface. And `05_queries.sql` now steps by section:
+`\set ECHO queries` prints the SQL, seven `\prompt` pauses stop at each section end, and the
+explanations that had been invisible `--` comments are re-emitted as `\echo` after each
+query. `yes '' | psql -f` runs it straight through.
 
 ## Priority
 
 **No fixed order between the three (set 2026-11-02)** — ask or pick per session. Note the hard
-external dates though: CSCI 52 (3) has graded deadlines on **11-16** and **11-30** with no late
-submission, the teaching project (2) has a real Tutor Center audience and is mid-flight with
-Parts 4–5 awaiting the user's read-through, and the research project (1) is self-imposed and
-restarts **12-01**.
+external dates though: CSCI 52 (3) has graded deadlines with no late submission — design was
+due 11-22, and the demo (**12-09, 7:00 pm**), report and solution (**12-11**) were extended
+from 11-30 on 2026-11-30 — the teaching project (2) has a real Tutor Center audience and is
+mid-flight with Parts 4–5 awaiting the user's read-through, and the research project (1) is
+self-imposed and restarts **12-12**.
 
 ## Conventions (all three projects)
 
