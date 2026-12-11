@@ -67,3 +67,15 @@ For this dataset, the benefit is that four known classes of silent error are now
 That last point generalizes. Any group running a peptide-modeling panel faces the same bookkeeping — which peptide came from which protein, from which paper, modeled against which template, at what accuracy — and the schema is a reusable shape for it rather than something specific to one lab.
 
 It also answers a question the data could not answer before. A prediction validated against a structure that the predictor already holds in its own template library is not a prediction; it is a copy. Because the database records tool template libraries as data, that circularity is now detectable with an `EXISTS` subquery instead of by remembering to check.
+
+## AI Disclosure
+
+Per the CSCI 52 syllabus AI Use Policy, this project was developed with the assistance of **Claude** (Anthropic), used through Claude Code, a terminal-based coding assistant.
+
+**Why it was used here.** This database is not a sample built to satisfy the assignment. It is a working tool for an existing computational biology project of mine, and it holds that project's real data. That research project is built around computational tools, and Claude Code is already part of how it is developed and maintained — the curated CSV files this database loads from, the pipeline that produces them, and the analysis code around them were all built the same way. Choosing the same toolchain for the database was consistency with an established workflow, not a way of avoiding the work. Had the assignment called for a sample database with invented data, I would have written it myself; there would have been nothing to stay consistent with.
+
+**How it contributed.** I used it as a working partner across the build: talking through design decisions, drafting and revising SQL for the schema, views, functions, triggers and security scripts, writing the Python generators that produce the DML and the data dictionary from their sources, building the Bash menu interface, and drafting this report. Commits in the project's git history that had AI assistance carry a `Co-Authored-By` trailer recording it.
+
+**What I directed and verified.** The topic, the dataset and the domain knowledge behind it are my own. The design decisions are mine, and I reviewed and edited the output and ran and tested everything against the PostgreSQL server myself. Verification caught real errors in AI-assisted work: schema counts carried forward in the README that no longer matched the DDL, and a view that omitted a column the interface queried. Both were found by checking generated claims against the source rather than trusting them — which is the same argument this database makes about data, applied to the tools that built it.
+
+**Documentation.** I have retained the conversation transcripts, including prompts and outputs, and can provide them or screenshots on request. I am prepared to explain, test and justify any part of the submitted solution.

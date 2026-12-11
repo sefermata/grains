@@ -11,8 +11,27 @@
 --
 -- To run a single section at the psql prompt, copy the statement under its
 -- heading. The headings are numbered so they can be referred to in the demo.
+--
+-- The script runs a section at a time. Within a section each query prints,
+-- then its results, then an explanation of what just happened; at the end of
+-- the section it waits for Enter. That is seven pauses rather than one per
+-- query, which would be twenty-nine. \set ECHO queries below is what makes
+-- the SQL itself appear rather than only its output.
+--
+-- To run it straight through without stopping -- for a quick check, or to
+-- capture the whole output to a file -- feed it blank lines:
+--
+--     yes '' | psql -f sql/05_queries.sql
+--     yes '' | psql -f sql/05_queries.sql 2>&1 | tee demo_output.txt
+--
+-- Without that, a non-interactive run stops at the first pause.
 
 SET search_path TO epd, public;
+
+-- Print each query before its results, so the demonstration shows the SQL
+-- and not only the output. 'queries' echoes statements sent to the server;
+-- it does not echo the \echo and \prompt lines themselves.
+\set ECHO queries
 
 \echo
 \echo ====================================================================
@@ -28,6 +47,9 @@ SET search_path TO epd, public;
 \echo --- 1.1  Panel summary (user-defined function returning a row) ---
 SELECT * FROM fn_panel_summary();
 
+\echo
+\echo
+
 
 \echo
 \echo --- 1.2  The central comparison: toxic vs safe grains ---
@@ -35,6 +57,12 @@ SELECT * FROM fn_panel_summary();
 -- with the clinical toxicity, the toxic row should carry essentially all the
 -- epitopes and the safe row almost none.
 SELECT * FROM v_toxic_vs_safe;
+
+\echo
+\echo   The research question as a single query. If the epitope evidence
+\echo   lines up with the clinical toxicity, the toxic row should carry
+\echo   essentially all the epitopes and the safe row almost none.
+\echo
 
 
 \echo
@@ -46,11 +74,21 @@ FROM v_grain_coverage
 ORDER BY n_proteins DESC, common_name;
 
 \echo
+\echo   LEFT JOIN: teff and pearl millet returned no UniProt entries. An
+\echo   inner join would silently drop them and the coverage would look
+\echo   complete.
+\echo
+
+\echo
 \echo --- 1.4  ...and the gap stated on its own ---
 SELECT common_name, species, family_name
 FROM v_grain_coverage
 WHERE has_no_coverage
 ORDER BY common_name;
+
+\echo
+\echo   ==> Next:  SECTION 2 -- JOINS
+\prompt '  [Enter] to continue... ' _step
 
 
 -- ###########################################################################
@@ -77,6 +115,12 @@ JOIN epitope_restriction er ON er.epitope_id = e.epitope_id
 JOIN hla_allele          a  ON a.allele_id   = er.allele_id
 ORDER BY g.status, e.epitope_id;
 
+\echo
+\echo   epitope -> protein -> grain -> protein_family, plus the receptor
+\echo   bridge. Note there is no grain_id on epitope: the grain is REACHED,
+\echo   not stored.
+\echo
+
 
 \echo
 \echo --- 2.2  Self-join: each epitope beside its native/deamidated partner ---
@@ -99,10 +143,20 @@ JOIN epitope n
 WHERE d.form = 'deamidated'
 ORDER BY d.epitope_id;
 
+\echo
+\echo   The pairing is derived, not stored: two rows pair when they cover
+\echo   the same range of the same protein in opposite forms.
+\echo   fn_deamidation_sites counts the Q->E changes between them, which is
+\echo   the chemistry the project is about.
+\echo
+
 
 \echo
 \echo --- 2.3  The same thing through the UDF, for one epitope ---
 SELECT * FROM fn_epitope_pair('E01');
+
+\echo
+\echo
 
 
 \echo
@@ -118,6 +172,10 @@ SELECT
 FROM structure s
 LEFT JOIN structure_chain sc ON sc.pdb_id = s.pdb_id
 ORDER BY s.pdb_id, sc.chain_letter;
+
+\echo
+\echo   ==> Next:  SECTION 3 -- SUBQUERIES
+\prompt '  [Enter] to continue... ' _step
 
 
 -- ###########################################################################
@@ -139,6 +197,12 @@ SELECT
 FROM epitope e
 ORDER BY n_citations DESC, e.epitope_id;
 
+\echo
+\echo   In the CSV these lived in one semicolon-separated cell -- the
+\echo   first-normal- form violation the normalization write-up uses as its
+\echo   example.
+\echo
+
 
 \echo
 \echo --- 3.2  IN with a subquery: epitopes from grains that are toxic ---
@@ -153,9 +217,15 @@ WHERE source_accession IN (
 )
 ORDER BY epitope_id;
 
+\echo
+\echo
+
 
 \echo
 \echo --- 3.3  NESTED subquery, three deep: proteins from grains whose family
+
+\echo
+\echo
 \echo ---      is a prolamin and which carry at least one verified epitope ---
 SELECT common_name, species, status
 FROM grain
@@ -172,6 +242,9 @@ WHERE family_id IN (
       )
 )
 ORDER BY status, common_name;
+
+\echo
+\echo
 
 
 \echo
@@ -192,6 +265,11 @@ WHERE EXISTS (
 )
 ORDER BY s.pdb_id;
 
+\echo
+\echo   This is the circularity check. A structure used to VALIDATE a
+\echo   prediction must not be one the predictor can copy from.
+\echo
+
 
 \echo
 \echo --- 3.5  Scalar subquery as a yardstick: every run against the floor ---
@@ -208,6 +286,12 @@ SELECT
 FROM v_circular_validation
 ORDER BY core_rmsd_best NULLS LAST;
 
+\echo
+\echo   The within-crystal floor is how far two copies of the SAME complex
+\echo   in the same crystal sit from each other. Nothing predicted should
+\echo   beat it; a run that does is copying, not predicting.
+\echo
+
 
 \echo
 \echo --- 3.6  Subquery in HAVING: families with above-average protein counts ---
@@ -222,6 +306,10 @@ HAVING count(p.accession) > (
     FROM (SELECT count(*) AS c FROM protein GROUP BY family_id) AS per_family
 )
 ORDER BY n_proteins DESC;
+
+\echo
+\echo   ==> Next:  SECTION 4 -- THE RESULT THAT CHANGED THE PROTOCOL
+\prompt '  [Enter] to continue... ' _step
 
 
 -- ###########################################################################
@@ -245,6 +333,12 @@ FROM v_model_accuracy
 WHERE tool_name = 'PANDORA'
 ORDER BY core_rmsd_best;
 
+\echo
+\echo   Four runs of the same peptide with different templates withheld.
+\echo   Read the verdict column: the full_db run looks best and is
+\echo   worthless.
+\echo
+
 
 \echo
 \echo --- 4.2  Binary vs ternary templates at matched similarity ---
@@ -266,6 +360,15 @@ WHERE mr.condition_label IN ('no_exact', 'no_exact_binary')
 GROUP BY mr.condition_label, mr.template_pdb, s.has_tcr
 ORDER BY core_rmsd_best;
 
+\echo
+\echo   A homology model inherits its template's peptide conformation. A
+\echo   template with a T-cell receptor bound holds the peptide differently,
+\echo   so a model built from one reproduces that difference -- even when
+\echo   the sequence match is better. Compare no_exact (ternary 4OZI, 10 of
+\echo   11 residues shared) against no_exact_binary (binary 6MFG, also 10 of
+\echo   11).
+\echo
+
 
 \echo
 \echo --- 4.3  The crystal-versus-crystal yardstick ---
@@ -281,6 +384,15 @@ SELECT
 FROM rmsd_measurement
 WHERE run_id IS NULL
 ORDER BY core_rmsd_a;
+
+\echo
+\echo   These four rows contain no model at all. They are the measurement of
+\echo   how much two experiments disagree, which is what every prediction is
+\echo   judged against. Note the exclusive arc: run_id is null on exactly
+\echo   these rows.
+\echo
+\echo   ==> Next:  SECTION 5 -- DML, INSIDE A TRANSACTION THAT ROLLS BACK
+\prompt '  [Enter] to continue... ' _step
 
 
 -- ###########################################################################
@@ -329,6 +441,17 @@ ROLLBACK;
 \echo   rolled back -- panel is back to 17 rows:
 SELECT count(*) AS n_epitopes FROM epitope;
 
+\echo
+\echo   INSERT, UPDATE and DELETE demonstrated without leaving the database
+\echo   changed. The ROLLBACK at the end is the point: a transaction is how
+\echo   you try something and then decide not to keep it. INSERT: a new
+\echo   candidate epitope. Every constraint applies. UPDATE: the notes
+\echo   column, which is the one column PUBLIC may update. DELETE, and the
+\echo   row count it affected.
+\echo
+\echo   ==> Next:  SECTION 6 -- THE CONSTRAINTS REJECTING THE ERRORS THAT WERE REAL
+\prompt '  [Enter] to continue... ' _step
+
 
 -- ###########################################################################
 -- SECTION 6 -- THE CONSTRAINTS REJECTING THE ERRORS THAT WERE REAL
@@ -357,6 +480,15 @@ EXCEPTION WHEN check_violation THEN
 END;
 $$;
 
+\echo
+\echo   Each of these four INSERTs is a row that actually existed in the
+\echo   source data at some point and was found by hand audit months later.
+\echo   The argument of this whole design is that the database should reject
+\echo   them at insert time instead. Each is wrapped in a block that catches
+\echo   the rejection and prints it, so the script runs to completion and
+\echo   you can see all four refusals in order.
+\echo
+
 
 \echo
 \echo --- 6.2  FAILURE CLASS 3 -- fabricated flanks: core not in the sequence ---
@@ -373,6 +505,9 @@ EXCEPTION WHEN check_violation THEN
     RAISE NOTICE 'REJECTED as designed: %', SQLERRM;
 END;
 $$;
+
+\echo
+\echo
 
 
 \echo
@@ -391,6 +526,9 @@ EXCEPTION WHEN check_violation THEN
 END;
 $$;
 
+\echo
+\echo
+
 
 \echo
 \echo --- 6.4  FAILURE CLASS 1 -- a PMID that is not on file ---
@@ -405,6 +543,12 @@ EXCEPTION WHEN foreign_key_violation THEN
     RAISE NOTICE 'REJECTED as designed: %', SQLERRM;
 END;
 $$;
+
+\echo
+\echo   The wrong-citation failure. 99999999 is a well-formed PubMed id and
+\echo   looks entirely plausible; it is simply not a paper this database
+\echo   knows.
+\echo
 
 
 \echo
@@ -424,6 +568,15 @@ EXCEPTION WHEN check_violation THEN
     RAISE NOTICE 'REJECTED as designed: %', SQLERRM;
 END;
 $$;
+
+\echo
+\echo   The reversed chain lettering in 4OZI produced a 62 angstrom peptide
+\echo   RMSD where under 1 was expected, and it came back looking computed
+\echo   rather than broken. The rmsd_angstrom domain caps the value, so the
+\echo   impossible number cannot be stored at all.
+\echo
+\echo   ==> Next:  SECTION 7 -- THE TRIGGERS
+\prompt '  [Enter] to continue... ' _step
 
 
 -- ###########################################################################
@@ -453,6 +606,12 @@ EXCEPTION WHEN integrity_constraint_violation THEN
 END;
 $$;
 
+\echo
+\echo   Run 5 is the AlphaFold Server validation model. Its license forbids
+\echo   feeding the output to a binding predictor. The research code
+\echo   enforces this in one assertion; here the database refuses the row.
+\echo
+
 
 \echo
 \echo --- 7.2  ...and the same score against a PANDORA run is accepted ---
@@ -476,6 +635,9 @@ SELECT bs.score_id, bs.run_id, t.tool_name AS scored_by, bs.delta_g_kcal_mol
 FROM binding_score bs JOIN software_tool t ON t.tool_id = bs.tool_id;
 ROLLBACK;
 
+\echo
+\echo
+
 
 \echo
 \echo --- 7.3  The cross-table trigger: core must be in the crystal peptide ---
@@ -491,6 +653,11 @@ EXCEPTION WHEN integrity_constraint_violation THEN
     RAISE NOTICE 'REJECTED as designed: %', SQLERRM;
 END;
 $$;
+
+\echo
+\echo   A CHECK constraint cannot express this, because the core lives in a
+\echo   different table from the chain being inserted.
+\echo
 
 
 \echo
@@ -536,6 +703,12 @@ ROLLBACK;
 SELECT is_verified FROM epitope WHERE epitope_id = 'E10';
 SELECT count(*) AS audit_rows FROM verification_audit;
 
+\echo
+\echo   A change with a reason and a paper behind it.
+\echo
+\echo   ==> Next:  SECTION 8 -- SECURITY
+\prompt '  [Enter] to continue... ' _step
+
 
 -- ###########################################################################
 -- SECTION 8 -- SECURITY
@@ -555,6 +728,12 @@ GROUP BY grantee, table_name
 ORDER BY grantee, table_name;
 
 \echo
+\echo   The owner is excluded: an owner holds every privilege on what they
+\echo   created, and REVOKE ... FROM PUBLIC does not remove that. Those rows
+\echo   would be 27 lines of noise saying nothing about the policy.
+\echo
+
+\echo
 \echo --- 8.2  Column-level: notes is updatable, is_verified is not ---
 SELECT grantee, table_name, column_name, privilege_type
 FROM information_schema.column_privileges
@@ -566,3 +745,6 @@ ORDER BY grantee, column_name, privilege_type;
 \echo ====================================================================
 \echo  End of demonstration.
 \echo ====================================================================
+
+\echo
+\echo
