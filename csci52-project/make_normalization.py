@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Generate docs/NORMALIZATION.md from the source CSV headers and the schema.
 
-Contributors: Sarah Foster (sole author)
 
     python3 make_normalization.py
 

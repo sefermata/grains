@@ -1,5 +1,3 @@
--- Contributors: Sarah Foster (sole author, all sections)
---
 -- ImmunoLabs -- Epitope Provenance Database (EPD)
 -- CSCI 52 final project, deliverable 2 (Database Design)
 --

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Check the research project's CSVs against the constraints in sql/01_schema.sql.
 
-Contributors: S. Foster (sole author)
 
     python3 validate_data.py
 

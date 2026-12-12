@@ -1,7 +1,5 @@
 #!/bin/bash
 #
-# Contributors: Sarah Foster (sole author)
-#
 # ImmunoLabs -- Epitope Provenance Database (EPD)
 # CSCI 52 final project -- user interface.
 #

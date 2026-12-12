@@ -2,7 +2,7 @@
 
 **Final Report — CSCI 52, Fall 2026**
 
-**Sarah Foster** (sole author, all files)
+**Sarah Foster**
 
 ## Background and Purpose
 

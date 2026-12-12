@@ -1,5 +1,3 @@
--- Contributors: Sarah Foster (sole author)
---
 -- 00_probe.sql -- Find out what this server allows, before trying to build on it.
 --
 -- Safe to run. Everything that could change the database is inside a

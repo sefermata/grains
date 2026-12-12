@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Generate docs/DATA_DICTIONARY.md from sql/01_schema.sql.
 
-Contributors: Sarah Foster (sole author)
 
     python3 make_data_dictionary.py
 

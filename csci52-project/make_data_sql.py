@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Generate sql/02_data.sql from the research project's curated CSVs.
 
-Contributors: Sarah Foster (sole author).
 
 Why this is generated rather than hand-written
 ----------------------------------------------
@@ -225,9 +224,7 @@ def build() -> str:
     dbbuild = json.loads((PROC / "pandora_db_build.json").read_text())
 
     # -- header ------------------------------------------------------------
-    s.add(f"""-- Contributors: Sarah Foster (sole author, all sections)
---
--- ImmunoLabs -- Epitope Provenance Database (EPD)
+    s.add(f"""-- ImmunoLabs -- Epitope Provenance Database (EPD)
 -- CSCI 52 final project.
 --
 -- 02_data.sql -- Data Manipulation Language: the sample data.

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Build docs/erd_page.html: the ERD and the data dictionary on one page.
 
-Contributors: Sarah Foster (sole author)
 
     python3 make_erd_page.py
 

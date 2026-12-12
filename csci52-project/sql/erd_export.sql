@@ -1,5 +1,3 @@
--- Contributors: Sarah Foster (sole author)
---
 -- erd_export.sql -- produce the CSV that Lucidchart's "import from database"
 -- flow asks for.
 --

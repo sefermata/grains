@@ -3,7 +3,6 @@
  CSCI 52 Final Project, Fall 2026
 ===========================================================================
 
- Contributor:  Sarah Foster (sole author, all files)
  Database:     PostgreSQL 16 (written against 12+; nothing needs an extension)
 
 
